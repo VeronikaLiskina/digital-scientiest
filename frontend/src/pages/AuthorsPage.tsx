@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import { authorsApi } from "../api/authorsApi";
+import { laboratoriesApi } from "../api/laboratoriesApi";
 import { PageHeader } from "../components/common/PageHeader";
 import { DictionaryList, type DictionaryListItem } from "../components/dictionaries/DictionaryList";
-import type { Author } from "../types/entities";
+import type { Author, Laboratory } from "../types/entities";
 import type { AuthorFormData } from "../types/forms";
 
 const emptyForm: AuthorFormData = {
@@ -14,11 +15,23 @@ const emptyForm: AuthorFormData = {
 
 export function AuthorsPage() {
   const [authors, setAuthors] = useState<Author[]>([]);
+  const [laboratories, setLaboratories] = useState<Laboratory[]>([]);
   const [formData, setFormData] = useState<AuthorFormData>(emptyForm);
   const [editingAuthor, setEditingAuthor] = useState<Author | null>(null);
   const [error, setError] = useState("");
+  const [laboratoriesError, setLaboratoriesError] = useState("");
+
+  async function loadLaboratories() {
+    try {
+      setLaboratories(await laboratoriesApi.getAll());
+      setLaboratoriesError("");
+    } catch {
+      setLaboratoriesError("Не удалось загрузить связи с лабораториями. Список авторов доступен.");
+    }
+  }
 
   async function loadAuthors() {
+    void loadLaboratories();
     const data = await authorsApi.getAll();
     setAuthors(data);
   }
@@ -85,7 +98,12 @@ export function AuthorsPage() {
   const listItems: DictionaryListItem[] = authors.map((author) => ({
     id: author.id,
     title: author.full_name,
-    subtitle: author.organization,
+    subtitle: [
+      author.organization,
+      ...laboratories
+        .filter((lab) => lab.authors.some((member) => member.id === author.id))
+        .map((lab) => lab.name),
+    ].filter(Boolean).join(" · "),
   }));
 
   return (
@@ -96,6 +114,7 @@ export function AuthorsPage() {
       />
 
       {error && <p className="error">{error}</p>}
+      {laboratoriesError && <p className="error" role="status">{laboratoriesError}</p>}
 
       <div className="dictionary-page__content">
         <section className="card dictionary-page__form-card">

@@ -1,8 +1,8 @@
 import asyncio
 import logging
-from pathlib import Path
+from hashlib import sha256
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,13 +31,14 @@ from app.services.pdf_import import (
 from app.services.pdf_storage_service import (
     find_source_file_by_hash,
     save_uploaded_pdf_as_source_file,
-    validate_pdf_upload,
+    read_pdf_upload,
 )
 from app.services.pdf_processing_queue import (
     PdfProcessingQueueError,
     enqueue_pdf_processing,
 )
-from app.services.publication_cleanup_service import delete_managed_upload_file
+from app.services.pdf_file_access import resolve_managed_pdf_path
+from app.services.ai_configuration import metadata_transfer_consent
 from app.services.topic_suggester import suggest_topic_names
 from app.utils.file_hash import calculate_file_hash
 
@@ -132,6 +133,7 @@ async def _build_metadata_preview(
             title_source=extracted.title_source,
             title_confidence=extracted.title_confidence,
             title_warning=extracted.title_warning,
+            metadata_warnings=extracted.metadata_warnings,
             year=extracted.year,
             language=extracted.language,
             publication_type=extracted.publication_type,
@@ -159,13 +161,7 @@ async def create_source_file(
     data: SourceFileCreate,
     db: AsyncSession = Depends(get_db),
 ):
-    source_file = SourceFile(**data.model_dump())
-
-    db.add(source_file)
-    await db.commit()
-    await db.refresh(source_file)
-
-    return source_file
+    raise HTTPException(status_code=405, detail="Create source files using the PDF upload endpoint")
 
 
 @router.post("/upload", response_model=SourceFileRead, status_code=status.HTTP_201_CREATED)
@@ -189,6 +185,7 @@ async def upload_pdf(
 @router.post("/extract-metadata", response_model=SourceFileMetadataPreview)
 async def extract_pdf_metadata(
     file: UploadFile = File(...),
+    allow_external_metadata: bool = Form(default=False),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -204,11 +201,7 @@ async def extract_pdf_metadata(
     - возвращает id найденных записей, чтобы frontend мог сразу отметить их в форме.
     """
 
-    validate_pdf_upload(file)
-    content = await file.read()
-
-    if not content:
-        raise HTTPException(status_code=400, detail="Файл пустой")
+    content = await read_pdf_upload(file)
 
     file_hash = calculate_file_hash(content)
     existing_file = await find_source_file_by_hash(db, file_hash)
@@ -227,11 +220,13 @@ async def extract_pdf_metadata(
         )
 
     try:
-        extracted = await asyncio.to_thread(
-            extract_publication_metadata_from_bytes,
-            content,
-            original_name=file.filename,
-        )
+        # Consent covers only this PDF extraction and is reset afterwards.
+        with metadata_transfer_consent(allow_external_metadata):
+            extracted = await asyncio.to_thread(
+                extract_publication_metadata_from_bytes,
+                content,
+                original_name=file.filename,
+            )
     except Exception as exc:
         logger.exception(
             "Failed to extract publication metadata from PDF %r (hash=%s)",
@@ -293,6 +288,7 @@ async def get_source_file(
 @router.post("/{source_file_id}/extract-metadata", response_model=SourceFileMetadataPreview)
 async def extract_stored_pdf_metadata(
     source_file_id: int,
+    allow_external_metadata: bool = Form(default=False),
     db: AsyncSession = Depends(get_db),
 ):
     source_file = await db.get(SourceFile, source_file_id)
@@ -300,21 +296,22 @@ async def extract_stored_pdf_metadata(
     if source_file is None:
         raise HTTPException(status_code=404, detail="Source file not found")
 
-    file_path = Path(source_file.file_path)
-
-    if not file_path.exists():
-        raise HTTPException(status_code=404, detail="File not found on server")
-
-    preview_file_hash = source_file.file_hash or calculate_file_hash(
-        file_path.read_bytes()
-    )
+    file_path = resolve_managed_pdf_path(source_file.file_path)
+    preview_file_hash = source_file.file_hash
+    if not preview_file_hash:
+        digest = sha256()
+        with file_path.open("rb") as stored_file:
+            for chunk in iter(lambda: stored_file.read(64 * 1024), b""):
+                digest.update(chunk)
+        preview_file_hash = digest.hexdigest()
 
     try:
-        extracted = await asyncio.to_thread(
-            extract_publication_metadata_from_pdf,
-            file_path,
-            original_name=source_file.file_name,
-        )
+        with metadata_transfer_consent(allow_external_metadata):
+            extracted = await asyncio.to_thread(
+                extract_publication_metadata_from_pdf,
+                file_path,
+                original_name=source_file.file_name,
+            )
     except Exception as exc:
         logger.exception(
             "Failed to extract publication metadata from stored PDF %s (%r)",
@@ -347,15 +344,13 @@ async def download_source_file(
     if source_file is None:
         raise HTTPException(status_code=404, detail="Source file not found")
 
-    file_path = Path(source_file.file_path)
-
-    if not file_path.exists():
-        raise HTTPException(status_code=404, detail="File not found on server")
+    file_path = resolve_managed_pdf_path(source_file.file_path)
 
     return FileResponse(
         path=file_path,
-        media_type=source_file.file_type,
+        media_type="application/pdf",
         filename=source_file.file_name,
+        content_disposition_type="inline",
     )
 
 
@@ -440,7 +435,6 @@ async def delete_source_file(
     if source_file is None:
         raise HTTPException(status_code=404, detail="Source file not found")
 
-    file_path = source_file.file_path
+    # Metadata removal deliberately preserves original bytes for recovery.
     await db.delete(source_file)
     await db.commit()
-    delete_managed_upload_file(file_path)

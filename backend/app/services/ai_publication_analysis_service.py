@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from app.core.config import settings
 from app.schemas.ai_publication_analysis import AIPublicationAnalysisResponse
 from app.services.llm.factory import create_http_llm_provider
+from app.services.ai_configuration import require_external_transfer, ExternalTransferDenied
 from app.services.prompt_builder import build_publication_analysis_prompt
 
 
@@ -232,8 +233,13 @@ class AIPublicationAnalysisService:
         if not text.strip():
             return None
 
+        try:
+            require_external_transfer(metadata=True)
+        except ExternalTransferDenied:
+            return None
+
         prompt = build_publication_analysis_prompt(text, filename=filename)
-        provider = create_http_llm_provider(timeout_seconds=self.timeout)
+        provider = create_http_llm_provider(timeout_seconds=self.timeout, metadata=True)
         raw_response = provider.generate_sync(
             prompt,
             system_prompt=PUBLICATION_ANALYSIS_SYSTEM_PROMPT,

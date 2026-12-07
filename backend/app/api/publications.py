@@ -16,11 +16,9 @@ from app.schemas.publication import PublicationCreate, PublicationRead, Publicat
 from app.services.pdf_storage_service import save_uploaded_pdf_as_source_file
 from app.services.pdf_processing_queue import enqueue_pdf_processing
 from app.services.publication_cleanup_service import (
-    delete_managed_upload_file,
     delete_publication_with_resources,
 )
 from app.services.author_resolver import get_or_create_author
-from app.services.publication_author_policy import with_required_author
 from app.services.keyword_resolver import get_or_create_keyword
 from app.services.topic_resolver import get_or_create_topic
 
@@ -190,7 +188,7 @@ async def resolve_authors(
     for name in names:
         authors.append(await get_or_create_author(db, name))
 
-    return dedupe_by_id(await with_required_author(db, authors))
+    return dedupe_by_id(authors)
 
 
 async def resolve_topics(
@@ -387,6 +385,8 @@ async def create_publication(
         publication_type=data.publication_type,
         doi=data.doi,
         status=data.status,
+        review_status=data.review_status,
+        external_sharing_allowed=data.external_sharing_allowed,
         source_file_id=source_file_id,
     )
 
@@ -482,6 +482,7 @@ async def create_publication_with_file(
         doi=doi,
         status=status,
         source_file_id=source_file.id,
+        external_sharing_allowed=True,
     )
 
     publication.authors = authors
@@ -558,6 +559,10 @@ async def update_publication(
 
     if "source_file_id" in update_data:
         await check_source_file_exists(db, update_data["source_file_id"])
+        if update_data["source_file_id"] != publication.source_file_id:
+            # Approval belongs to the reviewed original, not to an arbitrary replacement.
+            update_data["review_status"] = "needs_review"
+            update_data["external_sharing_allowed"] = False
 
     if "publication_type" in update_data and update_data["publication_type"]:
         update_data["publication_type"] = normalize_publication_type(
@@ -576,9 +581,6 @@ async def update_publication(
             ids=data.author_ids or [],
             names=data.author_names or [],
         )
-    else:
-        publication.authors = await with_required_author(db, list(publication.authors))
-
     if data.topic_ids is not None or data.topic_names is not None:
         publication.topics = await resolve_topics(
             db,
@@ -604,5 +606,4 @@ async def delete_publication(
     db: AsyncSession = Depends(get_db),
 ):
     publication = await get_publication_or_404(publication_id, db)
-    cleanup = await delete_publication_with_resources(db, publication)
-    delete_managed_upload_file(cleanup.source_file_path)
+    await delete_publication_with_resources(db, publication)

@@ -1,6 +1,12 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable
+import asyncio
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+import math
+
+import httpx
 
 from groq import (
     APIConnectionError,
@@ -34,6 +40,7 @@ class GroqLLMProvider:
         reasoning_effort: str,
         max_retries: int = 1,
         client: Any | None = None,
+        permission_check: Callable[[], None] | None = None,
     ) -> None:
         if not api_key.strip() and client is None:
             raise LLMConfigurationError(
@@ -42,11 +49,57 @@ class GroqLLMProvider:
         self.model = model
         self.max_completion_tokens = max_completion_tokens
         self.reasoning_effort = reasoning_effort
+        self.permission_check = permission_check
+        self.max_retries = min(2, max(0, max_retries))
         self.client = client or AsyncGroq(
             api_key=api_key,
+            base_url="https://api.groq.com",
+            http_client=httpx.AsyncClient(follow_redirects=False),
             timeout=timeout_seconds,
-            max_retries=max_retries,
+            max_retries=0,  # Every retry must re-check the current permission.
         )
+
+    @staticmethod
+    def _retry_after(headers) -> float | None:
+        value = headers.get("retry-after")
+        if value is None:
+            return None
+        try:
+            delay = float(value)
+        except ValueError:
+            try:
+                until = parsedate_to_datetime(value)
+                if until.tzinfo is None:
+                    until = until.replace(tzinfo=timezone.utc)
+                delay = (until - datetime.now(timezone.utc)).total_seconds()
+            except (TypeError, ValueError, OverflowError):
+                return None
+        return max(0.0, delay) if math.isfinite(delay) and delay <= 30 else None
+
+    async def _completion(self, request):
+        for attempt in range(self.max_retries + 1):
+            try:
+                if self.permission_check:
+                    self.permission_check()
+                return await self.client.chat.completions.create(**request)
+            except RateLimitError as exc:
+                delay = self._retry_after(exc.response.headers)
+                if delay is None or attempt == self.max_retries:
+                    raise
+            except APITimeoutError:
+                raise  # A full generation timeout must not double the wait.
+            except APIConnectionError:
+                if attempt == self.max_retries:
+                    raise
+                delay = float(2 ** attempt)
+            except APIStatusError as exc:
+                if exc.status_code < 500 or attempt == self.max_retries:
+                    raise
+                delay = self._retry_after(exc.response.headers)
+                if "retry-after" in exc.response.headers and delay is None:
+                    raise
+                delay = delay if delay is not None else float(2 ** attempt)
+            await asyncio.sleep(delay)
 
     @staticmethod
     def _structured_response_format(schema: ResponseFormat) -> dict | None:
@@ -88,7 +141,7 @@ class GroqLLMProvider:
             request["response_format"] = structured_format
 
         try:
-            completion = await self.client.chat.completions.create(**request)
+            completion = await self._completion(request)
         except RateLimitError as exc:
             raise LLMRateLimitError(
                 "Лимит Groq временно исчерпан; повторите запрос позже"

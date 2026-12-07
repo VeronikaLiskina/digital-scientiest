@@ -3,10 +3,13 @@ import json
 import httpx
 import pytest
 from pydantic import SecretStr, ValidationError
+from cryptography.fernet import Fernet
 
 from app.core.config import Settings
 from app.services import ai_publication_analysis_service as metadata
 from app.services.llm import factory
+from app.services import ai_configuration
+from app.services.ai_configuration import AIConfiguration, metadata_transfer_consent, save_ai_configuration
 from app.services.llm.base import (
     LLMAccessDeniedError,
     LLMConfigurationError,
@@ -40,8 +43,34 @@ def mock_transport(monkeypatch, handler):
     transport = httpx.MockTransport(handler)
     async_client = httpx.AsyncClient
     sync_client = httpx.Client
-    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: async_client(transport=transport, **kw))
-    monkeypatch.setattr(httpx, "Client", lambda **kw: sync_client(transport=transport, **kw))
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: async_client(**{**kw, 'transport': transport}))
+    monkeypatch.setattr(httpx, "Client", lambda **kw: sync_client(**{**kw, 'transport': transport}))
+
+
+async def test_short_connection_probe_accepts_reasoning_token_limit_without_sending_documents(monkeypatch):
+    requests = []
+    def respond(request):
+        requests.append(json.loads(request.content))
+        return httpx.Response(200, json={'choices': [{'message': {'content': None}, 'finish_reason': 'length'}]})
+    mock_transport(monkeypatch, respond)
+    await make_provider().check_connection()
+    assert requests[0]['messages'] == [
+        {'role': 'system', 'content': 'Connection test. Reply OK.'}, {'role': 'user', 'content': 'Reply OK'},
+    ]
+    assert requests[0]['max_completion_tokens'] == 16
+    with pytest.raises(LLMGenerationError):
+        await make_provider().generate('question', system_prompt='rules')
+
+
+async def test_redirect_is_never_followed_with_credentials(monkeypatch):
+    requests = []
+    def respond(request):
+        requests.append(request)
+        return httpx.Response(302, headers={'Location': 'https://other-host.test/steal'})
+    mock_transport(monkeypatch, respond)
+    with pytest.raises(LLMGenerationError):
+        await make_provider().generate('question', system_prompt='rules')
+    assert len(requests) == 1
 
 
 async def test_api_preserves_structured_answers_without_groq_specific_fields(monkeypatch):
@@ -180,29 +209,45 @@ def test_settings_reject_local_generation_modes(provider):
         Settings(_env_file=None, database_url="unused", llm_provider=provider)
 
 
-def test_default_is_groq_and_missing_key_does_not_fallback(monkeypatch):
+def configure_runtime(monkeypatch, tmp_path, config, provider='groq', api_key='test-key'):
+    monkeypatch.setattr(ai_configuration, 'settings', config)
+    config.external_ai_allowed = True
+    config.ai_config_path = str(tmp_path / 'ai-config.json')
+    config.llm_encryption_key = SecretStr(Fernet.generate_key().decode())
+    save_ai_configuration(AIConfiguration(
+        provider=provider,
+        base_url='https://api.groq.com/openai/v1' if provider == 'groq' else 'https://api.openai.com/v1',
+        model='groq-model' if provider == 'groq' else 'paid-model',
+        api_key=api_key,
+        enabled=True, external_transmission_enabled=True, metadata_ai_enabled=True,
+    ))
+
+
+def test_default_is_groq_and_missing_key_does_not_fallback(monkeypatch, tmp_path):
     monkeypatch.delenv("LLM_PROVIDER", raising=False)
     monkeypatch.delenv("LLM_LOCAL_FALLBACK_ENABLED", raising=False)
     config = Settings(_env_file=None, database_url="unused", groq_api_key=SecretStr(""))
     monkeypatch.setattr(factory, "settings", config)
+    configure_runtime(monkeypatch, tmp_path, config, api_key='')
     assert config.llm_provider == "groq"
     with pytest.raises(LLMConfigurationError, match="GROQ_API_KEY"):
         factory.create_llm_provider()
-    config.groq_api_key = SecretStr("test-key")
+    configure_runtime(monkeypatch, tmp_path, config)
     assert isinstance(factory.create_llm_provider(), GroqLLMProvider)
 
 
 @pytest.mark.parametrize("provider", ["groq", "api"])
-def test_pdf_metadata_uses_selected_api_and_analysis_timeout(monkeypatch, provider):
+def test_pdf_metadata_uses_selected_api_and_analysis_timeout(monkeypatch, tmp_path, provider):
     config = Settings(
         _env_file=None, database_url="unused", llm_provider=provider,
         groq_api_key=SecretStr("groq-key"),
         llm_api_key=SecretStr("paid-key"),
-        llm_api_base_url="https://paid.test/v1", llm_api_model="paid-model",
+        llm_api_base_url="https://api.openai.com/v1", llm_api_model="paid-model",
         ai_publication_analysis_timeout_seconds=17,
     )
     monkeypatch.setattr(factory, "settings", config)
     monkeypatch.setattr(metadata, "settings", config)
+    configure_runtime(monkeypatch, tmp_path, config, provider=provider)
     requests = []
 
     def respond(request):
@@ -212,25 +257,31 @@ def test_pdf_metadata_uses_selected_api_and_analysis_timeout(monkeypatch, provid
         }}]})
 
     mock_transport(monkeypatch, respond)
-    result = metadata.analyze_publication_text("Scientific paper by Author, 2025")
+    with metadata_transfer_consent(True):
+        result = metadata.analyze_publication_text("Scientific paper by Author, 2025")
     assert result.title == "Scientific paper"
     assert result.authors == ["Author"]
     request = requests[0]
     payload = json.loads(request.content)
-    assert payload["model"] == config.active_llm_model
+    assert payload["model"] == ("groq-model" if provider == "groq" else "paid-model")
     assert payload["response_format"] == {"type": "json_object"}
     assert request.extensions["timeout"]["read"] == 17
-    assert request.url.host == ("api.groq.com" if provider == "groq" else "paid.test")
-    assert ("reasoning_format" in payload) == (provider == "groq")
+    assert request.url.host == ("api.groq.com" if provider == "groq" else "api.openai.com")
+    assert ("temperature" in payload) == (provider == "groq")
     if provider == "api":
         assert factory.create_llm_provider().model == "paid-model"
 
 
-def test_optional_metadata_failure_keeps_pdf_import_available(monkeypatch):
-    monkeypatch.setattr(factory.settings, "llm_provider", "groq")
-    monkeypatch.setattr(factory.settings, "groq_api_key", SecretStr("test-key"))
-    mock_transport(monkeypatch, lambda request: httpx.Response(429))
-    assert metadata.analyze_publication_text("Scientific paper") is None
+def test_optional_metadata_failure_keeps_pdf_import_available(monkeypatch, tmp_path):
+    config = Settings(_env_file=None, database_url="unused")
+    monkeypatch.setattr(factory, "settings", config)
+    monkeypatch.setattr(metadata, "settings", config)
+    configure_runtime(monkeypatch, tmp_path, config)
+    calls = []
+    mock_transport(monkeypatch, lambda request: (calls.append(request), httpx.Response(429))[1])
+    with metadata_transfer_consent(True):
+        assert metadata.analyze_publication_text("Scientific paper") is None
+    assert len(calls) == 1
 
 
 def test_disabled_metadata_does_not_create_provider(monkeypatch):

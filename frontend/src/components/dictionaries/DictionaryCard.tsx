@@ -1,11 +1,12 @@
 interface DictionaryCardProps {
   title: string;
   subtitle?: string | null;
-  onEdit: () => void;
-  onDelete: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
+  disabled?: boolean;
 }
 
-export function DictionaryCard({ title, subtitle, onEdit, onDelete }: DictionaryCardProps) {
+export function DictionaryCard({ title, subtitle, onEdit, onDelete, disabled = false }: DictionaryCardProps) {
   return (
     <article className="dictionary-card">
       <div className="dictionary-card__content">
@@ -13,14 +14,20 @@ export function DictionaryCard({ title, subtitle, onEdit, onDelete }: Dictionary
         {subtitle && <p>{subtitle}</p>}
       </div>
 
-      <div className="dictionary-card__actions">
-        <button className="button button_secondary" type="button" onClick={onEdit}>
-          Редактировать
-        </button>
-        <button className="button button_danger" type="button" onClick={onDelete}>
-          Удалить
-        </button>
-      </div>
+      {(onEdit || onDelete) && (
+        <div className="dictionary-card__actions">
+          {onEdit && (
+            <button className="button button_secondary" type="button" onClick={onEdit} disabled={disabled}>
+              Редактировать
+            </button>
+          )}
+          {onDelete && (
+            <button className="button button_danger" type="button" onClick={onDelete} disabled={disabled}>
+              Удалить
+            </button>
+          )}
+        </div>
+      )}
     </article>
   );
 }

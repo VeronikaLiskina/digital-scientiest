@@ -1,6 +1,6 @@
 import asyncio
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -23,7 +23,10 @@ from app.services.pdf_storage_service import (
     find_source_file_by_hash,
     save_pdf_content,
     validate_pdf_upload,
+    read_pdf_upload,
 )
+from app.services.pdf_file_access import resolve_managed_pdf_path
+from app.services.ai_configuration import metadata_transfer_consent
 from app.services.topic_suggester import suggest_topic_names
 from app.utils.file_hash import calculate_file_hash
 
@@ -144,12 +147,14 @@ async def _build_extracted_metadata_read(
     db: AsyncSession,
     source_file: SourceFile,
     embedding_service: EmbeddingService | None = None,
+    allow_external_metadata: bool = False,
 ) -> ExtractedPublicationMetadataRead:
-    extracted = await asyncio.to_thread(
-        extract_publication_metadata_from_pdf,
-        source_file.file_path,
-        original_name=source_file.file_name,
-    )
+    with metadata_transfer_consent(allow_external_metadata):
+        extracted = await asyncio.to_thread(
+            extract_publication_metadata_from_pdf,
+            resolve_managed_pdf_path(source_file.file_path),
+            original_name=source_file.file_name,
+        )
 
     existing_topic_suggestions = await suggest_topic_names(
         db=db,
@@ -168,6 +173,7 @@ async def _build_extracted_metadata_read(
         title_source=extracted.title_source,
         title_confidence=extracted.title_confidence,
         title_warning=extracted.title_warning,
+        metadata_warnings=extracted.metadata_warnings,
         year=extracted.year,
         language=extracted.language,
         publication_type=extracted.publication_type,
@@ -196,6 +202,7 @@ async def _process_import_file(
     file: UploadFile,
     content: bytes,
     embedding_service: EmbeddingService | None = None,
+    allow_external_metadata: bool = False,
 ) -> ImportItem:
     filename = file.filename or "publication.pdf"
     item = ImportItem(
@@ -207,7 +214,7 @@ async def _process_import_file(
     await db.flush()
 
     try:
-        validate_pdf_upload(file)
+        filename = validate_pdf_upload(file)
 
         if len(content) > MAX_FILE_SIZE_BYTES:
             raise ValueError("Размер PDF превышает лимит 50 МБ")
@@ -242,6 +249,7 @@ async def _process_import_file(
             db,
             source_file,
             embedding_service=embedding_service,
+            allow_external_metadata=allow_external_metadata,
         )
         item.extracted_metadata_json = extracted_read.model_dump(mode="json")
         item.title = extracted_read.title
@@ -259,8 +267,10 @@ async def _process_import_file(
 @router.post("", response_model=ImportBatchRead, status_code=status.HTTP_201_CREATED)
 async def create_publication_import_batch(
     files: list[UploadFile] = File(...),
+    allow_external_metadata: bool = Form(default=False),
     db: AsyncSession = Depends(get_db),
 ):
+    """Import locally by default; the optional consent flag covers this batch only."""
     if not files:
         raise HTTPException(status_code=400, detail="Выберите PDF-файлы")
 
@@ -278,7 +288,18 @@ async def create_publication_import_batch(
     processed_items: list[ImportItem] = []
 
     for file in files:
-        content = await file.read()
+        try:
+            content = await read_pdf_upload(file, max_upload_bytes=min(MAX_FILE_SIZE_BYTES, MAX_BATCH_SIZE_BYTES - min(total_size, MAX_BATCH_SIZE_BYTES)))
+        except HTTPException as exc:
+            item = ImportItem(
+                batch=batch,
+                original_file_name=file.filename or "publication.pdf",
+                status="error",
+                error_message=str(exc.detail),
+            )
+            db.add(item)
+            processed_items.append(item)
+            continue
         total_size += len(content)
 
         if total_size > MAX_BATCH_SIZE_BYTES:
@@ -298,6 +319,7 @@ async def create_publication_import_batch(
                 batch=batch,
                 file=file,
                 content=content,
+                allow_external_metadata=allow_external_metadata,
             )
         )
 

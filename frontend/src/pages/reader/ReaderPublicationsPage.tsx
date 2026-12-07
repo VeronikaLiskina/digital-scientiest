@@ -195,6 +195,7 @@ export function ReaderPublicationsPage() {
             <article className="reader-publication-card" key={publication.id}>
               <div className="reader-publication-card__main">
                 <h2>{publication.title}</h2>
+                {publication.review_status !== "verified" && <p className="muted">Метаданные требуют сверки с PDF</p>}
                 <p>
                   {publication.authors.map((author) => author.full_name).join(", ") ||
                     "Авторы не указаны"}

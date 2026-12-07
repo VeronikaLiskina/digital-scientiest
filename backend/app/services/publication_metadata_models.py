@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -16,6 +16,7 @@ class ExtractedPublicationMetadata:
     title_warning: str | None = None
     keywords_source: str = "none"
     authors_source: str = "native"
+    metadata_warnings: list[str] = field(default_factory=list)
 
 
 @dataclass

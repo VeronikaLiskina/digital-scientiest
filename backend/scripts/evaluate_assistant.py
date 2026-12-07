@@ -15,22 +15,54 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from http.cookiejar import CookieJar
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
+from urllib.request import Request, build_opener, HTTPCookieProcessor, HTTPRedirectHandler, ProxyHandler
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 class AssistantClient:
     def __init__(self, base_url: str, timeout: float = 240):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self.csrf_token: str | None = None
+        self.opener = build_opener(ProxyHandler({}), HTTPCookieProcessor(CookieJar()), NoRedirect())
+
+    def local_login(self) -> None:
+        url = urlsplit(self.base_url)
+        if (url.scheme not in ('http', 'https') or url.hostname not in ('localhost', '127.0.0.1')
+                or url.username is not None or url.password is not None or url.path or url.query or url.fragment):
+            raise ValueError('Local login requires a localhost or 127.0.0.1 origin')
+        result = self.request('POST', '/api/auth/local-login', {})
+        token = result.get('csrf_token') if isinstance(result, dict) else None
+        if not isinstance(token, str) or not token:
+            raise ValueError('Local login did not return a CSRF token')
+        self.csrf_token = token
 
     def request(self, method: str, path: str, payload: dict | None = None) -> Any:
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
-        request = Request(self.base_url + path, data=data, method=method,
-                          headers={"Content-Type": "application/json"})
-        with urlopen(request, timeout=self.timeout) as response:
+        headers = {"Content-Type": "application/json"}
+        if method.upper() not in ('GET', 'HEAD', 'OPTIONS'):
+            headers['Origin'] = 'http://localhost:5173'
+            if self.csrf_token:
+                headers['X-CSRF-Token'] = self.csrf_token
+        request = Request(self.base_url + path, data=data, method=method, headers=headers)
+        with self.opener.open(request, timeout=self.timeout) as response:
             body = response.read()
             return json.loads(body) if body else None
+
+
+def require_generation_permission(client: AssistantClient) -> None:
+    config = client.request('GET', '/api/ai-settings')
+    if not isinstance(config, dict) or not all(config.get(key) is True for key in (
+        'server_external_permission', 'enabled', 'external_transmission_enabled',
+    )):
+        raise PermissionError('External generation is disabled by server policy')
 
 
 def check_response(case: dict, response: dict) -> list[str]:
@@ -119,6 +151,7 @@ def main() -> int:
     parser.add_argument("--dataset", type=Path, default=Path(__file__).resolve().parents[1] / "evaluation/assistant_cases.json")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--include-generation", action="store_true")
+    parser.add_argument("--local-login", action="store_true", help="Use the configured passwordless local account on localhost only")
     parser.add_argument("--ids", nargs="*")
     args = parser.parse_args()
     cases = json.loads(args.dataset.read_text(encoding="utf-8"))
@@ -127,6 +160,13 @@ def main() -> int:
     if not selected:
         parser.error("No cases selected")
     client = AssistantClient(args.base_url)
+    try:
+        if args.local_login:
+            client.local_login()
+        if args.include_generation:
+            require_generation_permission(client)
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError, PermissionError):
+        parser.error('Authentication or generation permission check failed; no evaluation cases were run')
     report = {"created_at": datetime.now(timezone.utc).isoformat(), "dataset": str(args.dataset),
               "dataset_sha256": hashlib.sha256(args.dataset.read_bytes()).hexdigest(),
               "include_generation": args.include_generation, "results": []}

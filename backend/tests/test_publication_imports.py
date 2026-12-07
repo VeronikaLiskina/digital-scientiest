@@ -1,5 +1,28 @@
 import pytest
 
+from pdf_fixtures import make_pdf
+
+
+@pytest.fixture(autouse=True)
+def isolated_uploads(monkeypatch, tmp_path):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
+
+
+@pytest.mark.asyncio
+async def test_batch_rejects_corrupt_and_oversized_pdf_without_saving(client, tmp_path, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "max_upload_bytes", 100)
+    response = await client.post("/api/publication-imports", files=[
+        ("files", ("corrupt.pdf", b"%PDF-1.4 corrupt", "application/pdf")),
+        ("files", ("oversized.pdf", make_pdf(), "application/pdf")),
+    ])
+    assert response.status_code == 201
+    assert [item["status"] for item in response.json()["items"]] == ["error", "error"]
+    assert (await client.get("/api/source-files")).json() == []
+    assert list(tmp_path.iterdir()) == []
+
 
 @pytest.mark.asyncio
 async def test_publication_import_batch_creates_review_items_without_catalog_writes(
@@ -32,6 +55,7 @@ async def test_publication_import_batch_creates_review_items_without_catalog_wri
             title_source="pdf",
             title_confidence="high",
             title_warning=None,
+            metadata_warnings=['Найдено несколько DOI.'],
         )
 
     monkeypatch.setattr(publication_imports, "extract_publication_metadata_from_pdf", fake_extract)
@@ -39,8 +63,8 @@ async def test_publication_import_batch_creates_review_items_without_catalog_wri
     response = await client.post(
         "/api/publication-imports",
         files=[
-            ("files", ("first.pdf", b"%PDF-1.4 first", "application/pdf")),
-            ("files", ("second.pdf", b"%PDF-1.4 second", "application/pdf")),
+            ("files", ("first.pdf", make_pdf("first"), "application/pdf")),
+            ("files", ("second.pdf", make_pdf("second"), "application/pdf")),
         ],
     )
 
@@ -53,6 +77,9 @@ async def test_publication_import_batch_creates_review_items_without_catalog_wri
 
     first_item = data["items"][0]
     assert first_item["status"] == "needs_review"
+    assert first_item['extracted_metadata']['metadata_warnings'] == ['Найдено несколько DOI.']
+    reloaded = (await client.get(f"/api/publication-imports/items/{first_item['id']}")).json()
+    assert reloaded['extracted_metadata']['metadata_warnings'] == ['Найдено несколько DOI.']
     assert first_item["extracted_metadata"]["matched_author_ids"] == [existing_author.json()["id"]]
     assert first_item["extracted_metadata"]["matched_keyword_ids"] == [existing_keyword.json()["id"]]
     assert first_item["extracted_metadata"]["matched_topic_ids"] == [existing_topic.json()["id"]]
@@ -75,15 +102,16 @@ async def test_publication_import_duplicate_and_error_items_are_isolated(
 
     monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
 
+    same_pdf = make_pdf("same")
     await client.post(
         "/api/source-files/upload",
-        files={"file": ("same.pdf", b"%PDF-1.4 same", "application/pdf")},
+        files={"file": ("same.pdf", same_pdf, "application/pdf")},
     )
 
     response = await client.post(
         "/api/publication-imports",
         files=[
-            ("files", ("duplicate.pdf", b"%PDF-1.4 same", "application/pdf")),
+            ("files", ("duplicate.pdf", same_pdf, "application/pdf")),
             ("files", ("bad.txt", b"not pdf", "text/plain")),
         ],
     )
@@ -128,7 +156,7 @@ async def test_create_publication_marks_import_item_saved(client, monkeypatch):
 
     batch_response = await client.post(
         "/api/publication-imports",
-        files={"files": ("article.pdf", b"%PDF-1.4 article", "application/pdf")},
+        files={"files": ("article.pdf", make_pdf("article"), "application/pdf")},
     )
     item = batch_response.json()["items"][0]
 

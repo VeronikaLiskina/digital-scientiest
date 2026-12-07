@@ -11,6 +11,7 @@ import type {
   DocumentChunk,
   ProcessingLog,
   Publication,
+  SourceFile,
 } from "../types/entities";
 import { getPublicationTypeLabel } from "../utils/publicationTypes";
 
@@ -33,6 +34,7 @@ export function PublicationDetailsPage() {
   const isAutomaticProcessing = searchParams.get("processing") === "started";
 
   const [publication, setPublication] = useState<Publication | null>(null);
+  const [sourceFile, setSourceFile] = useState<SourceFile | null>(null);
   const [chunks, setChunks] = useState<DocumentChunk[]>([]);
   const [logs, setLogs] = useState<ProcessingLog[]>([]);
   const [error, setError] = useState("");
@@ -48,6 +50,7 @@ export function PublicationDetailsPage() {
   async function loadPublication() {
     const data = await publicationsApi.getOne(id);
     setPublication(data);
+    setSourceFile(data.source_file_id ? await sourceFilesApi.getOne(data.source_file_id).catch(() => null) : null);
 
     documentChunksApi
       .getAll(data.id)
@@ -227,7 +230,7 @@ export function PublicationDetailsPage() {
         description="Карточка публикации, исходный PDF и текстовые фрагменты."
         actions={
           <div className="form-actions">
-            {publication.source_file_id ? (
+            {publication.source_file_id && sourceFile?.pdf_available ? (
               <a
                 className="button button_secondary"
                 href={sourceFilesApi.getDownloadUrl(publication.source_file_id)}
@@ -238,7 +241,7 @@ export function PublicationDetailsPage() {
               </a>
             ) : (
               <span className="muted publication-details-page__pdf-empty">
-                PDF не привязан
+                {publication.source_file_id ? "PDF недоступен" : "PDF не привязан"}
               </span>
             )}
 
@@ -247,7 +250,7 @@ export function PublicationDetailsPage() {
                 className="button"
                 type="button"
                 onClick={handleProcessPdf}
-                disabled={isProcessing}
+                disabled={isProcessing || !sourceFile?.pdf_available}
               >
                 {isProcessing ? "Обработка..." : "Обработать PDF"}
               </button>
@@ -301,6 +304,18 @@ export function PublicationDetailsPage() {
             {publication.authors.map((author) => author.full_name).join(", ") ||
               "—"}
           </dd>
+
+          <dt>Проверка карточки</dt>
+          <dd><select value={publication.review_status} onChange={async e => {
+            try { setPublication(await publicationsApi.updateReview(id, {review_status: e.target.value as Publication["review_status"]})); setError(""); }
+            catch (err) { setError(err instanceof Error ? err.message : "Не удалось сохранить проверку"); }
+          }}><option value="unreviewed">Не проверена</option><option value="needs_review">Нужна сверка с PDF</option><option value="verified">Сверена администратором с PDF</option></select>
+          <p className="muted">Подтверждайте после сверки названия, авторов, года и DOI с оригиналом. Обработка PDF не означает проверку карточки.</p></dd>
+          <dt>Передача во внешний ИИ</dt>
+          <dd><label><input type="checkbox" checked={publication.external_sharing_allowed} onChange={async e => {
+            try { setPublication(await publicationsApi.updateReview(id, {external_sharing_allowed:e.target.checked})); setError(""); }
+            catch (err) { setError(err instanceof Error ? err.message : "Не удалось сохранить разрешение"); }
+          }} /> Разрешена для этой публикации после согласования</label><p className="muted">Общий серверный запрет имеет приоритет над этой отметкой.</p></dd>
 
           <dt>Темы</dt>
           <dd>

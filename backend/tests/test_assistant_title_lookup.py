@@ -74,6 +74,49 @@ async def test_unknown_explicit_title_is_not_silently_replaced(client):
     assert response.json()["catalog"]["total"] == 0
 
 
+@pytest.mark.parametrize(("stored_title", "requested_title"), [
+    ("Volcanic ﬁeld of Eastern Siberia", "Volcanic field of Eastern Siberia"),
+    ("Two ﬂood basalt pulses in Siberia", "Two flood basalt pulses in Siberia"),
+    ("Why ﬂ ood basalt volcanism occurs", "Why ﬂ ood basalt volcanism occurs"),
+])
+async def test_title_lookup_normalizes_stored_pdf_ligatures(client, stored_title, requested_title):
+    created = await client.post("/api/publications", json={"title": stored_title})
+    assert created.status_code == 201
+    response = await client.post("/assistant/ask", json={
+        "question": f'Найди статью «{requested_title}»',
+    })
+    assert response.status_code == 200
+    assert response.json()["answer_origin"] == "catalog"
+    assert [item["publication_id"] for item in response.json()["catalog"]["items"]] == [created.json()["id"]]
+
+
+@pytest.mark.parametrize(("title", "opening", "closing"), [
+    ('Mantle sources: Insights from “high-Ti” picrites of Karoo', '«', '»'),
+    ('Mantle sources: Insights from "high-Ti" picrites of Karoo', '“', '”'),
+    ('Mantle sources: Insights from «high-Ti» picrites of Karoo', '"', '"'),
+])
+async def test_nested_title_quotes_keep_catalog_lookup_without_models(client, title, opening, closing):
+    created = await client.post("/api/publications", json={"title": title})
+    assert created.status_code == 201
+    await client.post("/api/publications", json={"title": title.replace('Karoo', 'Siberia')})
+    response = await client.post("/assistant/ask", json={
+        "question": f'Найди статью {opening}{title}{closing}',
+    })
+    assert response.status_code == 200
+    assert response.json()["answer_origin"] == "catalog"
+    assert [item["publication_id"] for item in response.json()["catalog"]["items"]] == [created.json()["id"]]
+
+
+@pytest.mark.parametrize(("opening", "closing"), [('«', '»'), ('"', '"')])
+def test_content_reference_preserves_complete_title_with_inner_curly_quotes(opening, closing):
+    from app.services.publication_search_service import extract_document_reference
+    title = 'Mantle sources: Insights from “high-Ti” picrites of Karoo'
+    reference = extract_document_reference(f'Какие результаты получены в статье {opening}{title}{closing}?')
+    assert reference is not None
+    assert reference.title == title.casefold()
+    assert not reference.catalog_request
+
+
 async def test_title_after_general_chat_and_description_followup_stay_in_catalog(client, monkeypatch):
     ids = await seed(client)
     chat = (await client.post("/assistant/chats", json={})).json()["id"]
@@ -83,7 +126,7 @@ async def test_title_after_general_chat_and_description_followup_stay_in_catalog
             return "Привет!"
 
     monkeypatch.setattr(assistant_conversation_service, "LocalLLMService", GreetingModel)
-    greeting = await client.post(f"/assistant/chats/{chat}/messages", json={"content": "Привет"})
+    greeting = await client.post(f"/assistant/chats/{chat}/messages", json={"content": "Привет", "mode": "general"})
     assert greeting.status_code == 200, greeting.text
     assert greeting.json()["assistant_message"]["answer_origin"] == "external"
     monkeypatch.setattr(assistant_conversation_service, "LocalLLMService", no_model)
@@ -128,8 +171,12 @@ async def test_content_question_with_missing_document_does_not_search_other_publ
     assert response.json()["sources"] == []
 
 
-async def test_content_retrieval_keeps_actual_document_ids_and_resets_on_new_topic(client, monkeypatch):
+async def test_content_retrieval_keeps_actual_document_ids_and_resets_on_new_topic(client, monkeypatch, tmp_path):
     ids = await seed(client)
+    from tests.pilot_archive_fixtures import approve_synthetic_publications
+    from conftest import TestingSessionLocal
+    async with TestingSessionLocal() as db:
+        await approve_synthetic_publications(db, ids, tmp_path, monkeypatch)
     scopes = []
 
     class Retrieval:

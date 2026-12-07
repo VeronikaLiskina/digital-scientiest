@@ -1,0 +1,43 @@
+.ai-settings-form {
+  padding: 28px;
+  &__heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    h2 { margin: 0 0 8px; font-size: 22px; }
+    p { margin: 0; color: #647797; line-height: 1.6; }
+  }
+  &__badge {
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: #edf2ff;
+    color: #2444a0;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  &__fields { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+  &__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  &__wide { grid-column: 1 / -1; }
+  small, &__hint { color: #647797; font-weight: 400; line-height: 1.6; }
+  &__hint { margin: 0; font-size: 13px; }
+  &__notice { padding: 14px 18px; margin: 0; border-radius: 14px; background: #f3f6fb; color: #526687; line-height: 1.6; }
+  label.ai-settings-form__toggle {
+    flex-direction: row;
+    align-items: flex-start;
+    font-weight: 400;
+    input { width: auto; margin: 4px 2px 0; flex-shrink: 0; }
+  }
+}
+
+.ai-settings-message { padding: 15px 20px; border-radius: 14px; color: #2444a0; background: #edf2ff; line-height: 1.6; }
+.ai-settings-message_error { color: #a82735; background: #fff0f2; }
+
+@media (max-width: 700px) {
+  .ai-settings-form {
+    padding: 20px;
+    &__heading { flex-direction: column; }
+    &__grid { grid-template-columns: minmax(0, 1fr); }
+    .form-actions .button { width: 100%; }
+  }
+}

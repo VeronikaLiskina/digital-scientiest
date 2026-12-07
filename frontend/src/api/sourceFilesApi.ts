@@ -18,6 +18,7 @@ export type ExtractedPublicationMetadata = {
   title_source?: "pdf" | "ocr" | "ai" | "filename" | "unknown" | string;
   title_confidence?: "high" | "medium" | "low" | string;
   title_warning?: string | null;
+  metadata_warnings?: string[];
   year?: number | null;
   language?: string | null;
   publication_type?: string | null;
@@ -49,6 +50,7 @@ export type SourceFileMetadataPreview = {
 
 export const sourceFilesApi = {
   getAll: () => apiClient.get<SourceFile[]>("/source-files"),
+  getOne: (id: number) => apiClient.get<SourceFile>(`/source-files/${id}`),
   upload: (file: File) => {
     const formData = new FormData();
     formData.append("file", file);

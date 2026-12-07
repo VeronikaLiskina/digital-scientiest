@@ -57,6 +57,22 @@ def test_uses_native_text_without_opening_ocr(monkeypatch, tmp_path):
     assert result.ocr_pages == []
 
 
+@pytest.mark.parametrize("repeats", [1, 8])
+def test_uses_alternative_native_decoder_for_broken_font_word_breaks(monkeypatch, tmp_path, repeats):
+    body = "Данные исследования показывают глубину формирования базальтовых магм. " * 8
+    damaged = "растяжение и лерТцолита; KLBТ1 " * repeats + body
+    healthy = "растя\x12\nжение и лер\x12цолита; KLB\x121 " * repeats + body + "\n" + "\x01" * 80
+    document = configure_pdf(monkeypatch, [damaged])
+    document.load_page = lambda _index: SimpleNamespace(get_text=lambda: healthy)
+    monkeypatch.setattr(pdf_text_extraction, "_ocr_page", lambda *_: pytest.fail("A readable native alternative must not use OCR"))
+    result = pdf_text_extraction.extract_pdf_pages(tmp_path / "font.pdf")
+    assert result.pages[0].source == "native"
+    assert "растяжение" in result.pages[0].text
+    assert "лерцолита" in result.pages[0].text
+    assert "KLB-1" in result.pages[0].text
+    assert document.closed
+
+
 def test_uses_ocr_only_for_weak_page(monkeypatch, tmp_path):
     document = configure_pdf(
         monkeypatch,

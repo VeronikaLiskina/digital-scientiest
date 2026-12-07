@@ -13,6 +13,7 @@ from app.models.publication import Publication
 from app.models.source_file import SourceFile
 from app.services.embedding_service import EmbeddingService
 from app.services.pdf_text_extraction import PdfQuality, extract_pdf_pages
+from app.services.pdf_file_access import resolve_managed_pdf_path
 from app.services.semantic_chunking import (
     SemanticSource,
     clean_text_for_semantic_chunking,
@@ -164,10 +165,26 @@ def add_section_breaks(text: str) -> str:
             flags=re.IGNORECASE,
         )
 
-    return text
+    return re.sub(
+        r"\s+(\d+(?:\.\d+)*\.\s+(?:Introduction|Materials and Methods|Methods|"
+        r"Analytical procedures|Results|Discussion|Conclusions)\b)",
+        r"\n\1", text, flags=re.IGNORECASE,
+    )
 
 
 def detect_section_title(line: str) -> str | None:
+    if re.fullmatch(r"Appendix\s+[A-Z](?:[.:]\s+.{1,100})?", line, re.I):
+        return line
+    numbered = re.match(
+        r"^(\d+(?:\.\d+)*\.)\s+(Introduction|Materials and Methods|Methods|"
+        r"Analytical procedures|Results|Discussion|Conclusions)\b", line, re.I,
+    )
+    if numbered:
+        return f"{numbered[1]} {numbered[2]}"
+    # Subsections have article-specific names. Keep the actual heading rather
+    # than carrying the last recognized Introduction label through the PDF.
+    if len(line) <= 120 and re.fullmatch(r"\d+\.\d+(?:\.\d+)*\.?\s+[A-ZА-ЯЁ][^\n]+", line):
+        return line
     for pattern, section_title in SECTION_PATTERNS:
         if re.search(pattern, line, flags=re.IGNORECASE):
             return section_title
@@ -255,7 +272,7 @@ def clean_pdf_text(text: str) -> str:
 
         # Убираем короткие дубли.
         # Например, повторяющиеся заголовки, футеры, подписи.
-        if len(line) < 90:
+        if len(line) < 90 and not re.search(r"\d", line):
             normalized_line = line.lower()
 
             if normalized_line in seen_short_lines:
@@ -555,8 +572,7 @@ async def process_pdf_file(
             message="PDF processing started",
         )
 
-        if not file_path.exists():
-            raise ValueError("File not found on server")
+        file_path = resolve_managed_pdf_path(file_path)
 
         if publication is None:
             raise ValueError("Сначала создайте карточку публикации для этого файла")

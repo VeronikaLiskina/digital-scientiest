@@ -1,6 +1,7 @@
 from collections import OrderedDict
 from threading import Lock
 from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 import pytest
 
@@ -15,6 +16,74 @@ from scripts.evaluate_assistant import check_response
 @pytest.fixture(autouse=True)
 async def prepare_test_database():
     yield
+
+
+@pytest.mark.parametrize("stage", ["rewrite", "translation"])
+@pytest.mark.parametrize("with_evidence", [False, True])
+async def test_search_model_outage_is_not_reported_as_missing_article(monkeypatch, stage, with_evidence):
+    from app.api import assistant
+    from app.services import ai_configuration
+    from app.services.llm.base import LLMRateLimitError
+
+    outage = LLMRateLimitError("temporary quota limit")
+
+    async def no_catalog(**kwargs):
+        return None
+
+    async def find_article(*args, **kwargs):
+        return 1, [SimpleNamespace(id=1)]
+
+    async def eligible(*args, **kwargs):
+        return [1]
+
+    class Model:
+        async def rewrite_followup_query(self, question, context):
+            if stage == "rewrite":
+                raise outage
+            return question
+
+        async def translate_search_query(self, question, **kwargs):
+            if stage == "translation":
+                raise outage
+            return question
+
+        async def generate_answer(self, *args, **kwargs):
+            return ('{"blocks":[{"kind":"answer","text":"В статье показано, что базальтовые магмы '
+                    'сформировались при плавлении вещества мантии.","source_ids":["chunk-1"]}]}')
+
+    class Repository:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def search_chunks(self, **kwargs):
+            return [{
+                "chunk_id": 1, "publication_id": 1,
+                "publication_title": "Basalt Rift Evolution", "chunk_index": 0,
+                "text": "Basalt magmas formed by mantle melting.", "similarity": .95,
+            }] if with_evidence else []
+
+    monkeypatch.setattr(assistant, "_answer_database_question", no_catalog)
+    monkeypatch.setattr(assistant, "search_publications", find_article)
+    monkeypatch.setattr(assistant, "eligible_publication_ids", eligible)
+    monkeypatch.setattr(assistant, "LocalLLMService", Model)
+    monkeypatch.setattr(assistant, "SemanticSearchRepository", Repository)
+    monkeypatch.setattr(ai_configuration, "external_transfer_allowed", lambda: True)
+    embedding = SimpleNamespace(model_name="test", embed_query=lambda _: [0.1])
+    options = dict(
+        question='Какие результаты приведены в статье «Basalt Rift Evolution»?',
+        limit=5, min_similarity=.55, db=object(), embedding_service=embedding,
+        reranker_service=SimpleNamespace(rerank=lambda question, chunks, **kwargs: chunks),
+        mode="publications",
+    )
+    if with_evidence:
+        result = await assistant._answer_question(**options)
+        assert result["sources"][0]["chunk_id"] == 1
+        assert "плавлении вещества мантии" in result["answer"]
+        return
+    with pytest.raises(LLMRateLimitError) as caught:
+        await assistant._answer_question(**options)
+    assert caught.value is outage
+    assert assistant._assistant_http_error(caught.value).detail["code"] == "llm_rate_limited"
 
 
 async def test_repeated_search_translation_does_not_repeat_model_request(monkeypatch):

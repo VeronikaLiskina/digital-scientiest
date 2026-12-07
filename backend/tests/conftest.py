@@ -7,6 +7,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
+from sqlalchemy.engine import make_url
 
 from app.main import app
 from app.db.database import Base, get_db
@@ -23,10 +24,11 @@ from app.models.processing_log import ProcessingLog  # noqa: F401
 from app.models.publication_import import ImportBatch, ImportItem  # noqa: F401
 
 
-TEST_DATABASE_URL = os.getenv(
-    "TEST_DATABASE_URL",
-    "postgresql+asyncpg://postgres:nika@127.0.0.1:55432/digital_scientist_test",
-)
+_test_default = make_url(settings.database_url)
+if _test_default.host == "db":
+    _test_default = _test_default.set(host="127.0.0.1", port=55432)
+_test_default = _test_default.set(database="digital_scientist_test")
+TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL", _test_default.render_as_string(hide_password=False))
 
 test_engine = create_async_engine(
     TEST_DATABASE_URL,
@@ -39,6 +41,16 @@ TestingSessionLocal = async_sessionmaker(
     bind=test_engine,
     expire_on_commit=False,
 )
+
+
+@pytest.fixture(autouse=True)
+def isolate_runtime_ai_configuration(tmp_path, monkeypatch):
+    from cryptography.fernet import Fernet
+    from pydantic import SecretStr
+    monkeypatch.setattr(settings, 'ai_config_path', str(tmp_path / 'ai-config' / 'settings.json'))
+    monkeypatch.setattr(settings, 'llm_encryption_key', SecretStr(Fernet.generate_key().decode()))
+    monkeypatch.setattr(settings, 'groq_api_key', SecretStr(''))
+    monkeypatch.setattr(settings, 'llm_api_key', SecretStr(''))
 
 
 @pytest.fixture(autouse=True)
@@ -87,8 +99,19 @@ async def prepare_test_database():
 
 
 @pytest_asyncio.fixture
-async def client():
+async def client(request):
     app.dependency_overrides[get_db] = override_get_db
+
+    # Existing functional tests exercise curator workflows. Authentication's
+    # own negative tests opt out and use genuine cookies, sessions and CSRF.
+    if request.node.get_closest_marker("real_auth") is None:
+        from app.models.user import User
+        from app.security.dependencies import current_user
+        async with TestingSessionLocal() as db:
+            curator = User(username="fixture-curator", password_hash="unused-in-functional-tests", role="curator")
+            db.add(curator)
+            await db.commit()
+        app.dependency_overrides[current_user] = lambda: curator
 
     transport = ASGITransport(app=app)
 

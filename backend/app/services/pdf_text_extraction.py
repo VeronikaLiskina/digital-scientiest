@@ -12,7 +12,7 @@ from typing import Any, Literal
 from pypdf import PdfReader
 
 from app.core.config import settings
-from app.utils.pdf_text import repair_cyrillic_mojibake
+from app.utils.pdf_text import normalize_pdf_text, repair_cyrillic_mojibake
 from app.utils.text_quality import has_text_corruption, is_readable_text
 from app.services.pdf_layout_service import text_from_ocr_data
 from app.services.pdf_ocr_cache import get_cached_ocr, store_cached_ocr
@@ -200,6 +200,20 @@ def extract_pdf_pages(
             except Exception as exc:
                 logger.warning("Native PDF extraction failed on page %s: %s", page_index + 1, type(exc).__name__)
                 native_text = ""
+
+            # A damaged font map can make pypdf decode word-break glyphs as
+            # capital Cyrillic T. Try the other installed native decoder first;
+            # guessing replacements would corrupt legitimate abbreviations.
+            broken_breaks = len(re.findall(r"[а-яё]Т\s*[а-яё]", native_text))
+            if pymupdf is not None and broken_breaks:
+                try:
+                    if ocr_document is None:
+                        ocr_document = pymupdf.open(str(file_path))
+                    alternative = normalize_pdf_text(ocr_document.load_page(page_index).get_text())
+                    if _native_text_is_usable(alternative) and len(re.findall(r"[а-яё]Т\s*[а-яё]", alternative)) < broken_breaks:
+                        native_text = alternative
+                except Exception as exc:
+                    logger.warning("Alternative native decoder failed on page %s: %s", page_index + 1, type(exc).__name__)
 
             native_usable = _native_text_is_usable(native_text)
             if native_usable and not force_ocr:

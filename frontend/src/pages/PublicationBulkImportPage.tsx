@@ -63,7 +63,7 @@ function itemWarning(item: PublicationImportItem) {
     return item.error_message;
   }
 
-  return item.extracted_metadata?.title_warning ?? "—";
+  return [item.extracted_metadata?.title_warning, ...(item.extracted_metadata?.metadata_warnings ?? [])].filter(Boolean).join(' ') || '—';
 }
 
 export function PublicationBulkImportPage() {

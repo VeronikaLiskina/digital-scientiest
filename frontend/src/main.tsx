@@ -1,14 +1,19 @@
 ﻿import React from "react";
 import ReactDOM from "react-dom/client";
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom";
 
 import { AppLayout } from "./components/layout/AppLayout";
 import { ReaderLayout } from "./components/layout/ReaderLayout";
+import { RequireAuth } from "./components/auth/RequireAuth";
+import { AuthProvider } from "./context/AuthContext";
+import { LoginPage } from "./pages/LoginPage";
+import { AiSettingsPage } from "./pages/AiSettingsPage";
 
 import { AuthorsPage } from "./pages/AuthorsPage";
 import { FilesPage } from "./pages/FilesPage";
 import { HomePage } from "./pages/HomePage";
 import { KeywordsPage } from "./pages/KeywordsPage";
+import { LaboratoriesPage } from "./pages/LaboratoriesPage";
 import { ProcessingLogsPage } from "./pages/ProcessingLogsPage";
 import { PublicationBulkImportPage } from "./pages/PublicationBulkImportPage";
 import { PublicationCreatePage } from "./pages/PublicationCreatePage";
@@ -26,11 +31,13 @@ import { ReaderSemanticSearchPage } from "./pages/reader/ReaderSemanticSearchPag
 import "./scss/main.scss";
 
 const router = createBrowserRouter([
+  { path: "/login", element: <LoginPage /> },
   {
     path: "/",
-    element: <ReaderLayout />,
+    element: <RequireAuth><ReaderLayout /></RequireAuth>,
     children: [
       { index: true, element: <ReaderHomePage /> },
+      { path: "laboratories", element: <LaboratoriesPage readOnly /> },
       { path: "publications", element: <ReaderPublicationsPage /> },
       {
         path: "publications/:publicationId",
@@ -38,14 +45,17 @@ const router = createBrowserRouter([
       },
       { path: "semantic-search", element: <ReaderSemanticSearchPage /> },
       { path: "assistant", element: <ReaderAssistantPage /> },
+      { path: "ai-settings", element: <RequireAuth curator><Navigate to="/admin/ai-settings" replace /></RequireAuth> },
     ],
   },
 
   {
     path: "/admin",
-    element: <AppLayout />,
+    element: <RequireAuth curator><AppLayout /></RequireAuth>,
     children: [
       { index: true, element: <HomePage /> },
+      { path: "ai-settings", element: <AiSettingsPage /> },
+      { path: "laboratories", element: <LaboratoriesPage /> },
 
       { path: "publications", element: <PublicationsPage /> },
       { path: "publications/new", element: <PublicationCreatePage /> },
@@ -72,6 +82,6 @@ const router = createBrowserRouter([
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <RouterProvider router={router} />
+    <AuthProvider><RouterProvider router={router} /></AuthProvider>
   </React.StrictMode>,
 );

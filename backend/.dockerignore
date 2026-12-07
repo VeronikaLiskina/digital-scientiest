@@ -7,4 +7,5 @@ __pycache__
 .tmp_pytest
 *.pyc
 uploads
+private_config
 .git

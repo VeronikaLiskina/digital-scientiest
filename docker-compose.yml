@@ -11,9 +11,9 @@ services:
     environment:
       POSTGRES_DB: digital_scientist
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: nika
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a private database password in .env}
     ports:
-      - "55432:5432"
+      - "127.0.0.1:55432:5432"
     volumes:
       - digital_scientist_pgdata:/var/lib/postgresql/data
 
@@ -28,7 +28,7 @@ services:
       retries: 12
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - digital_scientist_redisdata:/data
 
@@ -37,7 +37,7 @@ services:
     container_name: digital_scientist_backend
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     env_file:
       - .env
     extra_hosts:
@@ -49,6 +49,7 @@ services:
         condition: service_healthy
     volumes:
       - ./backend/uploads:/app/uploads
+      - ./backend/private_config:/app/private_config
       - huggingface_cache:/root/.cache/huggingface
 
   celery-worker:
@@ -74,6 +75,7 @@ services:
         condition: service_healthy
     volumes:
       - ./backend/uploads:/app/uploads
+      - ./backend/private_config:/app/private_config
       - huggingface_cache:/root/.cache/huggingface
 
   frontend:
@@ -81,7 +83,7 @@ services:
     container_name: digital_scientist_frontend
     restart: unless-stopped
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
     depends_on:
       - backend
 

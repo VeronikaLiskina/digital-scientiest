@@ -10,6 +10,7 @@ import {
   type ChatSummary,
 } from "../../api/assistantApi";
 import { ApiError } from "../../api/client";
+import { sourceFilesApi } from "../../api/sourceFilesApi";
 import { AssistantSources, sourceLink } from "./AssistantSources";
 
 function answerBlocks(message: ChatMessage): AssistantAnswerBlock[] {
@@ -92,7 +93,7 @@ export function ReaderAssistantPage() {
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [activeChat, setActiveChat] = useState<ChatDetail | null>(null);
   const [query, setQuery] = useState("");
-  const [mode, setMode] = useState<AssistantMode>("auto");
+  const [mode, setMode] = useState<AssistantMode>("publications");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<ChatError | null>(null);
   const [failedQuery, setFailedQuery] = useState<string | null>(null);
@@ -298,7 +299,7 @@ export function ReaderAssistantPage() {
                       )
                     : <p>{message.content}</p>}
                   {message.role === "assistant" && (
-                    <AssistantSources sources={message.sources} />
+                    <AssistantSources sources={message.sources} getSourceFile={sourceFilesApi.getOne} getPdfUrl={sourceFilesApi.getDownloadUrl} />
                   )}
                   {message.catalog && message.catalog.items.length > 0 && (
                     <div className="chat-message__catalog">

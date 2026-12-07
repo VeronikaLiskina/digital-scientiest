@@ -1,6 +1,10 @@
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api";
 export const API_ROOT_URL = API_BASE_URL.replace(/\/api\/?$/, "");
 
+let csrfToken: string | null = null;
+export const AUTH_UNAUTHORIZED_EVENT = "auth:unauthorized";
+export function setCsrfToken(token: string | null) { csrfToken = token; }
+
 type RequestOptions = RequestInit & {
   isFormData?: boolean;
 };
@@ -35,17 +39,25 @@ async function request<T>(
 ): Promise<T> {
   const { isFormData, headers, ...rest } = options;
 
+  const requestHeaders = new Headers(headers);
+  if (!isFormData && !requestHeaders.has("Content-Type")) {
+    requestHeaders.set("Content-Type", "application/json");
+  }
+  const method = (rest.method ?? "GET").toUpperCase();
+  if (!["GET", "HEAD", "OPTIONS"].includes(method) && csrfToken) {
+    requestHeaders.set("X-CSRF-Token", csrfToken);
+  }
   const response = await fetch(`${baseUrl}${path}`, {
     ...rest,
-    headers: isFormData
-      ? headers
-      : {
-          "Content-Type": "application/json",
-          ...headers,
-        },
+    credentials: "include",
+    headers: requestHeaders,
   });
 
   if (!response.ok) {
+    if (response.status === 401) {
+      setCsrfToken(null);
+      window.dispatchEvent(new Event(AUTH_UNAUTHORIZED_EVENT));
+    }
     let detail: ApiErrorDetail = {
       message: `Ошибка запроса: ${response.status}`,
     };

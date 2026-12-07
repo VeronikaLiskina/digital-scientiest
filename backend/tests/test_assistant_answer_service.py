@@ -193,6 +193,22 @@ def test_human_answer_validation_allows_useful_scientific_numbers_and_terms():
     )
 
 
+@pytest.mark.parametrize("text", [
+    "Использованы ICP-MS Element XR (ThermoFisher Scientific) и лазерная система UP-213 (New Wave Research). Диаметр пучка 40–50 мкм, кристаллов — 60–180 мкм.",
+    "Анализ выполнен методами TXRF, ICP-MS и LA-SF-ICP-MS; применены PCA и k-means.",
+])
+def test_russian_scientific_prose_allows_instrument_names_and_acronyms(text):
+    validate_human_answer([{"text": text, "source_ids": ["chunk-10"]}], expected_language="ru")
+
+
+def test_russian_heading_does_not_disguise_english_prose():
+    with pytest.raises(LLMGenerationError, match="не на русском"):
+        validate_human_answer([{
+            "text": "Результат: The samples were analyzed using an instrument and the age was calculated from the measured ratios.",
+            "source_ids": ["chunk-10"],
+        }], expected_language="ru")
+
+
 @pytest.mark.parametrize(
     "text",
     [

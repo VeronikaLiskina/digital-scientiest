@@ -12,9 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db.database import get_db
-from app.core.config import settings
+from app.services.ai_configuration import ExternalTransferDenied, connection_cache_identity
 from app.dependencies import get_embedding_service, get_reranker_service
 from app.models.chat import Chat, ChatMessage
+from app.models.user import User
+from app.security.dependencies import current_user
 from app.repositories.semantic_search_repository import SemanticSearchRepository
 from app.schemas.assistant import (
     AssistantAskRequest,
@@ -61,8 +63,9 @@ from app.services.assistant_conversation_service import (
 from app.services.reranker_service import RerankerError, RerankerService
 from app.services.llm.fallback import LLMFallbackError
 from app.services.publication_search_service import (
-    PublicationSearch, extract_document_reference, search_publications,
+    PublicationSearch, content_search_question, extract_document_reference, search_publications,
 )
+from app.services.publication_eligibility import eligible_publication_ids
 
 
 router = APIRouter(prefix="/assistant", tags=["Assistant"])
@@ -85,7 +88,11 @@ def _assistant_http_error(exc: LocalLLMError) -> HTTPException:
         provider_status,
         getattr(exc, "provider_error_code", None),
     )
-    if isinstance(exc, LLMFallbackError):
+    if isinstance(exc, ExternalTransferDenied):
+        status_code = status.HTTP_403_FORBIDDEN
+        detail = {"code": "external_transmission_disabled", "title": "Внешний ИИ отключён",
+                  "message": "Внешняя передача данных запрещена. Используйте каталог и локальный поиск.", "retryable": False}
+    elif isinstance(exc, LLMFallbackError):
         status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         detail = {
             "code": "llm_fallback_failed", "title": "Основная и резервная модели недоступны",
@@ -202,8 +209,7 @@ async def _translate_search_query(
 ) -> str:
     # This is a standalone search query, already resolved from chat context.
     # Translation does not depend on the corpus; retrieval still runs every time.
-    key = (settings.llm_provider, settings.active_llm_model, settings.llm_api_base_url,
-           source_language, question)
+    key = (*connection_cache_identity(), source_language, question)
     cached = _translation_cache.get(key)
     if cached is not None and cached[0] > time.monotonic():
         _translation_cache.move_to_end(key)
@@ -225,9 +231,10 @@ async def _get_chat(
     db: AsyncSession,
     chat_id: int,
     *,
+    owner_id: int,
     with_messages: bool = False,
 ) -> Chat | None:
-    query = select(Chat).where(Chat.id == chat_id)
+    query = select(Chat).where(Chat.id == chat_id, Chat.owner_id == owner_id)
     if with_messages:
         query = query.options(selectinload(Chat.messages))
 
@@ -249,6 +256,12 @@ async def _answer_question(
     previous_origin: str | None = None,
     publication_context: tuple[int, ...] | None = None,
 ) -> dict[str, Any]:
+    # Stored assistant prose can contain quotes from documents whose approval
+    # changed. Keep user follow-ups; never resend old assistant archive content.
+    llm_conversation = "\n".join(
+        line for line in (conversation or "").splitlines()
+        if line.startswith("Пользователь:")
+    ) or None
     catalog_options = {"publication_context": publication_context} if publication_context is not None else {}
     database_answer = await _answer_database_question(
         question=question,
@@ -275,7 +288,7 @@ async def _answer_question(
     )
     if (mode == "general" and source_scope is None) or (not strict_archive and is_general_conversation(question, previous_origin=previous_origin)):
         logger.info("Assistant route=general")
-        return await answer_general_question(question=question, conversation=conversation)
+        return await answer_general_question(question=question, conversation=llm_conversation)
 
     if source_scope == ():
         logger.info("Assistant route=missing_document")
@@ -283,24 +296,55 @@ async def _answer_question(
         return {"question": question, "answer": answer, "sources": [],
                 "answer_blocks": single_answer_block(answer), "answer_origin": "internal", "catalog": None}
 
+    allowed_ids = await eligible_publication_ids(db, external=True)
+    if source_scope is not None:
+        allowed_ids = [publication_id for publication_id in allowed_ids if publication_id in source_scope]
+    if not allowed_ids:
+        answer = _insufficient_information_answer(question)
+        return {"question": question, "answer": answer, "sources": [],
+                "answer_blocks": single_answer_block(answer), "answer_origin": "internal", "catalog": None}
+
+    from app.services.ai_configuration import external_transfer_allowed
+    if not external_transfer_allowed():
+        raise HTTPException(status_code=403, detail={
+            "code": "external_transmission_disabled",
+            "title": "Передача во внешний API отключена",
+            "message": "Внешний API отключён. Каталог и локальный поиск доступны.",
+            "retryable": False,
+        })
+
     if embedding_service is None:
         embedding_service = await asyncio.to_thread(get_embedding_service)
 
     expected_language = detect_question_language(question)
+    search_model_error: LocalLLMError | None = None
     search_question = contextual_search_question(question, conversation)
+    if source_scope is not None:
+        search_question = content_search_question(search_question)
     if search_question != question:
         try:
             search_question = await LocalLLMService().rewrite_followup_query(question, search_question)
         except LocalLLMError as exc:
+            search_model_error = exc
             logger.warning("Follow-up query rewrite failed: error=%s", type(exc).__name__)
-    repository = (SemanticSearchRepository(db, publication_ids=source_scope)
-                  if source_scope is not None else SemanticSearchRepository(db))
+
+    async def translate_query(query: str, *, source_language: str) -> str:
+        nonlocal search_model_error
+        try:
+            return await _translate_search_query(query, source_language=source_language)
+        except LocalLLMError as exc:
+            search_model_error = exc
+            raise
+
+    repository = SemanticSearchRepository(
+        db, publication_ids=source_scope, allowed_publication_ids=allowed_ids,
+    )
     logger.info("Assistant route=retrieval scoped_publications=%s", source_scope)
     retrieval_service = AssistantRetrievalService(
         repository=repository,
         embedding_service=embedding_service,
         reranker_factory=get_reranker_service,
-        query_translator=_translate_search_query,
+        query_translator=translate_query,
         reranker_service=reranker_service,
     )
     chunks = await retrieval_service.retrieve(
@@ -309,6 +353,10 @@ async def _answer_question(
         limit=limit,
         min_similarity=min_similarity,
     )
+    if source_scope is not None and chunks and hasattr(repository, "neighboring_chunks") and limit > 2:
+        neighbors = await repository.neighboring_chunks(chunks, limit=min(2, limit-2))
+        if neighbors:
+            chunks = [*chunks[:limit-len(neighbors)], *neighbors]
 
     logger.info(
         "reranked_chunks=%s",
@@ -322,8 +370,13 @@ async def _answer_question(
     )
 
     if not chunks:
+        # A failed query rewrite/translation can hide available evidence.
+        # Preserve its retryable provider error instead of claiming the
+        # archive lacks information. Successful local retrieval still wins.
+        if search_model_error is not None:
+            raise search_model_error
         if not strict_archive:
-            return await answer_general_question(question=question, conversation=conversation, archive_searched=True)
+            return await answer_general_question(question=question, conversation=llm_conversation, archive_searched=True)
         answer = _insufficient_information_answer(question)
         return {
             "question": question,
@@ -338,11 +391,11 @@ async def _answer_question(
         question=question,
         expected_language=expected_language,
         chunks=chunks,
-        conversation=conversation,
+        conversation=llm_conversation,
         detail_percent=detail_percent,
     )
     if not result["sources"] and not strict_archive:
-        return await answer_general_question(question=question, conversation=conversation, archive_searched=True)
+        return await answer_general_question(question=question, conversation=llm_conversation, archive_searched=True)
     return result
 
 
@@ -367,15 +420,24 @@ async def ask_assistant(
 
 
 @router.get("/chats", response_model=list[ChatRead])
-async def get_chats(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Chat).order_by(Chat.updated_at.desc(), Chat.id.desc()))
+async def get_chats(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    result = await db.execute(
+        select(Chat).where(Chat.owner_id == user.id).order_by(Chat.updated_at.desc(), Chat.id.desc())
+    )
     return [_chat_read(chat) for chat in result.scalars().all()]
 
 
 @router.post("/chats", response_model=ChatDetail, status_code=status.HTTP_201_CREATED)
-async def create_chat(data: ChatCreate, db: AsyncSession = Depends(get_db)):
+async def create_chat(
+    data: ChatCreate,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
     title = (data.title or "Новый чат").strip() or "Новый чат"
-    chat = Chat(title=title[:200])
+    chat = Chat(title=title[:200], owner_id=user.id)
     db.add(chat)
     await db.commit()
     await db.refresh(chat)
@@ -383,16 +445,24 @@ async def create_chat(data: ChatCreate, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/chats/{chat_id}", response_model=ChatDetail)
-async def get_chat(chat_id: int, db: AsyncSession = Depends(get_db)):
-    chat = await _get_chat(db, chat_id, with_messages=True)
+async def get_chat(
+    chat_id: int,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    chat = await _get_chat(db, chat_id, owner_id=user.id, with_messages=True)
     if chat is None:
         raise HTTPException(status_code=404, detail="Чат не найден")
     return _chat_detail(chat)
 
 
 @router.delete("/chats/{chat_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_chat(chat_id: int, db: AsyncSession = Depends(get_db)):
-    chat = await _get_chat(db, chat_id)
+async def delete_chat(
+    chat_id: int,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    chat = await _get_chat(db, chat_id, owner_id=user.id)
     if chat is None:
         raise HTTPException(status_code=404, detail="Чат не найден")
     await db.delete(chat)
@@ -404,8 +474,9 @@ async def send_chat_message(
     chat_id: int,
     data: ChatMessageCreate,
     db: AsyncSession = Depends(get_db),
+    user: User = Depends(current_user),
 ):
-    chat = await _get_chat(db, chat_id, with_messages=True)
+    chat = await _get_chat(db, chat_id, owner_id=user.id, with_messages=True)
     if chat is None:
         raise HTTPException(status_code=404, detail="Чат не найден")
 

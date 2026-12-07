@@ -1,17 +1,19 @@
 import pytest
 
+from pdf_fixtures import make_pdf
+
+
+@pytest.fixture(autouse=True)
+def isolated_uploads(monkeypatch, tmp_path):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
+
 
 async def create_source_file(client, file_name="article.pdf"):
     response = await client.post(
-        "/api/source-files",
-        json={
-            "file_name": file_name,
-            "file_path": f"uploads/{file_name}",
-            "file_type": "application/pdf",
-            "processing_status": "new",
-        },
+        "/api/source-files/upload",
+        files={"file": (file_name, make_pdf(file_name), "application/pdf")},
     )
-
     assert response.status_code == 201
     return response.json()
 

@@ -38,6 +38,14 @@ def normalize_pdf_text(text: str) -> str:
     text = text.replace("\ufffe", "t")
     text = text.replace("￾", "t")
 
+    # Some embedded Cyrillic fonts encode the hyphen as DC2. A soft word
+    # break joins letters, while an identifier such as KLB-1 keeps its dash.
+    text = re.sub(r"(?<=[а-яё])\x12\s*(?=[а-яё])", "", text)
+    text = text.replace("\x12", "-")
+    # Decorative PDF glyphs can decode to non-printing C0 controls. They
+    # carry no readable text and must not hide an otherwise usable page.
+    text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", text)
+
     text = repair_cyrillic_mojibake(text)
 
     text = re.sub(r"([A-ZА-ЯЁ])\s+\.", r"\1.", text)

@@ -1,5 +1,13 @@
 import pytest
 
+from pdf_fixtures import make_pdf
+
+
+@pytest.fixture(autouse=True)
+def isolated_uploads(monkeypatch, tmp_path):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
+
 
 @pytest.mark.asyncio
 async def test_author_keyword_topic_are_not_duplicated_by_normalized_name(client):
@@ -47,7 +55,7 @@ async def test_duplicate_pdf_upload_returns_409(client, tmp_path, monkeypatch):
 
     monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
 
-    payload = b"%PDF-1.4\n% same pdf content"
+    payload = make_pdf("same")
 
     first_response = await client.post(
         "/api/source-files/upload",
@@ -86,13 +94,14 @@ async def test_extract_metadata_endpoint_does_not_save_file_and_suggests_existin
             title_source="pdf",
             title_confidence="high",
             title_warning=None,
+            metadata_warnings=['Проверьте год вручную.'],
         )
 
     monkeypatch.setattr(source_files, "extract_publication_metadata_from_bytes", fake_extract)
 
     response = await client.post(
         "/api/source-files/extract-metadata",
-        files={"file": ("article.pdf", b"%PDF-1.4 test", "application/pdf")},
+        files={"file": ("article.pdf", make_pdf("test"), "application/pdf")},
     )
 
     assert response.status_code == 200
@@ -104,6 +113,7 @@ async def test_extract_metadata_endpoint_does_not_save_file_and_suggests_existin
     assert data["extracted"]["title_source"] == "pdf"
     assert data["extracted"]["title_confidence"] == "high"
     assert data["extracted"]["title_warning"] is None
+    assert data['extracted']['metadata_warnings'] == ['Проверьте год вручную.']
     assert data["extracted"]["authors"] == ["Иванов И.И."]
     assert data["extracted"]["topics"] == ["Искусственный интеллект"]
 
@@ -122,7 +132,7 @@ async def test_extract_metadata_endpoint_returns_actual_extraction_error(client,
 
     response = await client.post(
         "/api/source-files/extract-metadata",
-        files={"file": ("scan.pdf", b"%PDF-1.4 test", "application/pdf")},
+        files={"file": ("scan.pdf", make_pdf("test"), "application/pdf")},
     )
 
     assert response.status_code == 200
@@ -155,7 +165,7 @@ async def test_create_publication_resolves_confirmed_names_only_on_submit(client
     assert response.status_code == 201
 
     data = response.json()
-    assert {author["full_name"] for author in data["authors"]} == {"Иванов И.И.", "Иванов А.В."}
+    assert {author["full_name"] for author in data["authors"]} == {"Иванов И.И."}
     assert len(data["topics"]) == 1
     assert data["topics"][0]["name"] == "Искусственный интеллект"
     assert len(data["keywords"]) == 1

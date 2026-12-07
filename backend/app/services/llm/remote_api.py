@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable
 
 import httpx
+from app.services.ai_configuration import validate_api_url
 from app.services.llm.access_errors import provider_access_error
+from app.services.llm.safe_transport import PublicAsyncTransport, PublicSyncTransport
 
 from app.services.llm.base import (
     LLMConfigurationError,
@@ -29,6 +31,7 @@ class RemoteAPILLMProvider:
         timeout_seconds: int,
         max_completion_tokens: int,
         request_options: dict[str, Any] | None = None,
+        permission_check: Callable[[], None] | None = None,
     ) -> None:
         if not api_key.strip() or not model.strip():
             raise LLMConfigurationError("Для API модели необходимы ключ и имя модели")
@@ -38,12 +41,13 @@ class RemoteAPILLMProvider:
             raise LLMConfigurationError("Некорректный LLM_API_BASE_URL") from exc
         if url.scheme != "https" or not url.host or url.userinfo or url.query or url.fragment:
             raise LLMConfigurationError("LLM_API_BASE_URL должен быть HTTPS-адресом API")
-        self.url = f"{str(url).rstrip('/')}/chat/completions"
+        self.url = f"{validate_api_url(str(url)).rstrip('/')}/chat/completions"
         self.headers = {"Authorization": f"Bearer {api_key.strip()}"}
         self.model = model.strip()
         self.timeout = timeout_seconds
         self.max_completion_tokens = max_completion_tokens
         self.request_options = request_options or {}
+        self.permission_check = permission_check
 
     def _payload(self, prompt: str, system_prompt: str, response_format: ResponseFormat) -> dict:
         payload = {
@@ -71,7 +75,7 @@ class RemoteAPILLMProvider:
         return payload
 
     @staticmethod
-    def _answer(response: httpx.Response) -> str:
+    def _answer(response: httpx.Response, *, connection_test: bool = False) -> str:
         status = response.status_code
         if status in {401, 403, 404}:
             raise provider_access_error(response)
@@ -86,6 +90,8 @@ class RemoteAPILLMProvider:
             answer = choice["message"]["content"]
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise LLMGenerationError("API модели вернул некорректный ответ") from exc
+        if connection_test and choice.get('finish_reason') in {'stop', 'length'} and (answer is None or isinstance(answer, str)):
+            return 'OK'  # A short probe can exhaust reasoning tokens before text.
         if choice.get("finish_reason") == "length":
             raise LLMGenerationError("Ответ модели прерван лимитом длины; сократи ответ и заверши JSON")
         if not isinstance(answer, str) or not answer.strip():
@@ -96,21 +102,36 @@ class RemoteAPILLMProvider:
         self, prompt: str, *, system_prompt: str, response_format: ResponseFormat = None,
     ) -> str:
         payload = self._payload(prompt, system_prompt, response_format)
+        response = await self._send_async(payload)
+        return self._answer(response)
+
+    async def check_connection(self) -> None:
+        payload = self._payload('Reply OK', 'Connection test. Reply OK.', None)
+        payload['max_completion_tokens'] = 16
+        self._answer(await self._send_async(payload), connection_test=True)
+
+    async def _send_async(self, payload: dict) -> httpx.Response:
+        if self.permission_check:
+            self.permission_check()
         try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
+            async with httpx.AsyncClient(timeout=self.timeout, transport=PublicAsyncTransport(),
+                                         trust_env=False, follow_redirects=False) as client:
                 response = await client.post(self.url, headers=self.headers, json=payload)
         except httpx.TimeoutException as exc:
             raise LLMTimeoutError("API модели не ответил за отведённое время") from exc
         except httpx.RequestError as exc:
             raise LLMUnavailableError("Не удалось подключиться к API модели") from exc
-        return self._answer(response)
+        return response
 
     def generate_sync(
         self, prompt: str, *, system_prompt: str, response_format: ResponseFormat = None,
     ) -> str:
         payload = self._payload(prompt, system_prompt, response_format)
+        if self.permission_check:
+            self.permission_check()
         try:
-            with httpx.Client(timeout=self.timeout) as client:
+            with httpx.Client(timeout=self.timeout, transport=PublicSyncTransport(),
+                              trust_env=False, follow_redirects=False) as client:
                 response = client.post(self.url, headers=self.headers, json=payload)
         except httpx.TimeoutException as exc:
             raise LLMTimeoutError("API модели не ответил за отведённое время") from exc

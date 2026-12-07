@@ -42,6 +42,14 @@ export function ReaderHomePage() {
           </div>
           <span className="reader-action-card__button">Найти</span>
         </Link>
+
+        <Link className="reader-action-card card" to="/laboratories">
+          <div className="reader-action-card__content">
+            <h2>Лаборатории</h2>
+            <p>Лаборатории ИЗК СО РАН и связанные с ними авторы.</p>
+          </div>
+          <span className="reader-action-card__button">Посмотреть список</span>
+        </Link>
       </div>
     </section>
   );

@@ -1,4 +1,5 @@
-from pydantic import BaseModel, ConfigDict
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.schemas.author import AuthorRead
 from app.schemas.keyword import KeywordRead
@@ -13,9 +14,14 @@ class PublicationBase(BaseModel):
     doi: str | None = None
     status: str = "draft"
     source_file_id: int | None = None
+    review_status: Literal["unreviewed", "needs_review", "verified"] = "unreviewed"
+    external_sharing_allowed: bool = False
 
 
 class PublicationCreate(PublicationBase):
+    # Library articles are usable without a separate per-card approval step.
+    # External calls still require the account's enabled API and consent.
+    external_sharing_allowed: bool = True
     import_item_id: int | None = None
 
     author_ids: list[int] = []
@@ -30,6 +36,8 @@ class PublicationCreate(PublicationBase):
 
 
 class PublicationUpdate(BaseModel):
+    review_status: Literal["unreviewed", "needs_review", "verified"] | None = None
+    external_sharing_allowed: bool | None = None
     title: str | None = None
     year: int | None = None
     language: str | None = None
@@ -44,6 +52,13 @@ class PublicationUpdate(BaseModel):
     author_names: list[str] | None = None
     topic_names: list[str] | None = None
     keyword_names: list[str] | None = None
+
+    @field_validator("review_status", "external_sharing_allowed")
+    @classmethod
+    def approval_cannot_be_null(cls, value):
+        if value is None:
+            raise ValueError("Approval fields cannot be null")
+        return value
 
 
 class PublicationRead(PublicationBase):

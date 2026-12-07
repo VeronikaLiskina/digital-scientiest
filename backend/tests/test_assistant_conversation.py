@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from tests.pilot_archive_fixtures import eligible_archive_db  # noqa: F401
 
 from app.api import assistant
 from app.services import assistant_conversation_service as general
@@ -65,8 +66,8 @@ def forbid_search(monkeypatch):
     monkeypatch.setattr(assistant, "SemanticSearchRepository", fail)
 
 
-async def ask(question, **kwargs):
-    return await assistant._answer_question(question=question, db=object(), limit=5, min_similarity=.55, **kwargs)
+async def ask(question, db=None, **kwargs):
+    return await assistant._answer_question(question=question, db=db if db is not None else object(), limit=5, min_similarity=.55, **kwargs)
 
 
 @pytest.mark.parametrize(("question", "options"), [
@@ -86,9 +87,9 @@ async def test_general_branches_do_not_load_models_or_search(monkeypatch, questi
     assert "не найдено подходящих фрагментов" not in calls[0]
 
 
-async def test_auto_falls_back_to_general_knowledge_when_no_evidence(monkeypatch):
+async def test_auto_falls_back_to_general_knowledge_when_no_evidence(monkeypatch, eligible_archive_db):
     calls = setup(monkeypatch)
-    result = await ask("Что такое фотосинтез?")
+    result = await ask("Что такое фотосинтез?", db=eligible_archive_db)
     assert result["answer_origin"] == "external"
     assert "не найдено подходящих фрагментов" in calls[0]
 
@@ -97,15 +98,15 @@ async def test_auto_falls_back_to_general_knowledge_when_no_evidence(monkeypatch
     ("Каков возраст массива?", {"mode": "publications"}),
     ("Какая урожайность в 2050 году указана в загруженных публикациях?", {}),
 ])
-async def test_archive_requests_do_not_turn_missing_evidence_into_general_facts(monkeypatch, question, options):
+async def test_archive_requests_do_not_turn_missing_evidence_into_general_facts(monkeypatch, question, options, eligible_archive_db):
     calls = setup(monkeypatch)
-    result = await ask(question, **options)
+    result = await ask(question, db=eligible_archive_db, **options)
     assert result["answer_origin"] == "internal"
     assert "недостаточно" in result["answer"]
     assert not calls
 
 
-async def test_auto_also_falls_back_after_llm_reports_insufficient_evidence(monkeypatch):
+async def test_auto_also_falls_back_after_llm_reports_insufficient_evidence(monkeypatch, eligible_archive_db):
     chunk = {"chunk_id": 1, "publication_id": 1, "publication_title": "Title", "chunk_index": 0, "similarity": .9, "text": "Sparse evidence"}
     calls = setup(monkeypatch, chunks=[chunk])
 
@@ -114,7 +115,7 @@ async def test_auto_also_falls_back_after_llm_reports_insufficient_evidence(monk
             return json.dumps({"blocks": [{"kind": "insufficient", "text": "Недостаточно информации для ответа.", "source_ids": []}]})
 
     monkeypatch.setattr(assistant, "LocalLLMService", InsufficientLLM)
-    result = await ask("Почему небо голубое?")
+    result = await ask("Почему небо голубое?", db=eligible_archive_db)
     assert result["answer_origin"] == "external"
     assert len(calls) == 1
 

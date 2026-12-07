@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.document_chunk import DocumentChunk
 from app.models.publication import Publication
+from app.models.source_file import SourceFile
 from app.services.scientific_query_expansion import (
     GEOCHRONOLOGY_FTS_MARKERS,
     expand_scientific_query_terms,
@@ -259,9 +260,58 @@ def _log_results(name: str, results: list[dict[str, Any]]) -> None:
 
 
 class SemanticSearchRepository:
-    def __init__(self, session: AsyncSession, *, publication_ids: tuple[int, ...] | None = None) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        *,
+        publication_ids: tuple[int, ...] | None = None,
+        allowed_publication_ids: list[int] | None = None,
+    ) -> None:
         self.session = session
         self.publication_ids = publication_ids
+        self.allowed_publication_ids = allowed_publication_ids
+
+    def _apply_publication_filters(self, statement):
+        if self.publication_ids is not None:
+            statement = statement.where(DocumentChunk.publication_id.in_(self.publication_ids))
+        if self.allowed_publication_ids is not None:
+            statement = statement.where(DocumentChunk.publication_id.in_(self.allowed_publication_ids))
+        return statement
+
+    async def neighboring_chunks(self, seeds: list[dict], *, limit: int = 2) -> list[dict]:
+        """Fetch bounded adjacent evidence, using the same approval scope.
+
+        Neighbors have no measured cosine score; never copy a seed's score.
+        Their real IDs, PDF hashes and pages remain available for citations.
+        """
+        if not seeds or limit <= 0:
+            return []
+        seeds = seeds[:6]
+        statement = select(
+            DocumentChunk.id.label("chunk_id"), DocumentChunk.publication_id,
+            DocumentChunk.chunk_index, DocumentChunk.chunk_text.label("text"),
+            DocumentChunk.page_number, Publication.title.label("publication_title"),
+            Publication.source_file_id, SourceFile.file_hash.label("source_file_hash"),
+        ).join(Publication, Publication.id == DocumentChunk.publication_id).outerjoin(
+            SourceFile, SourceFile.id == Publication.source_file_id,
+        ).where(or_(*[
+            and_(DocumentChunk.publication_id == seed["publication_id"],
+                 DocumentChunk.chunk_index.between(seed["chunk_index"]-1, seed["chunk_index"]+1))
+            for seed in seeds
+        ]), DocumentChunk.id.notin_([seed["chunk_id"] for seed in seeds]))
+        rows = (await self.session.execute(self._apply_publication_filters(statement))).mappings().all()
+        chosen = []
+        for seed in seeds:
+            nearby = sorted((dict(row) for row in rows if row["publication_id"] == seed["publication_id"]
+                             and abs(row["chunk_index"]-seed["chunk_index"]) == 1),
+                            key=lambda row: row["chunk_index"])
+            for row in nearby:
+                if row["chunk_id"] not in {c["chunk_id"] for c in chosen}:
+                    chosen.append({**row, "similarity": 0.0})
+                    break
+            if len(chosen) >= min(limit, 2):
+                break
+        return chosen
 
     async def search_vector_chunks(
         self,
@@ -281,17 +331,20 @@ class SemanticSearchRepository:
                 DocumentChunk.publication_id.label("publication_id"),
                 DocumentChunk.chunk_index.label("chunk_index"),
                 DocumentChunk.chunk_text.label("text"),
+                DocumentChunk.page_number.label("page_number"),
                 Publication.title.label("publication_title"),
+                Publication.source_file_id.label("source_file_id"),
+                SourceFile.file_hash.label("source_file_hash"),
                 distance.label("distance"),
             )
             .join(Publication, Publication.id == DocumentChunk.publication_id)
+            .outerjoin(SourceFile, SourceFile.id == Publication.source_file_id)
             .where(DocumentChunk.embedding.is_not(None))
             .where(DocumentChunk.embedding_model == embedding_model)
             .order_by(distance)
             .limit(search_limit)
         )
-        if self.publication_ids is not None:
-            stmt = stmt.where(DocumentChunk.publication_id.in_(self.publication_ids))
+        stmt = self._apply_publication_filters(stmt)
         result = await self.session.execute(stmt)
         vector_results: list[dict[str, Any]] = []
         for row in result.mappings().all():
@@ -305,6 +358,9 @@ class SemanticSearchRepository:
                     "publication_id": row["publication_id"],
                     "chunk_index": row["chunk_index"],
                     "text": row["text"],
+                    "page_number": row.get("page_number"),
+                    "source_file_id": row.get("source_file_id"),
+                    "source_file_hash": row.get("source_file_hash"),
                     "publication_title": row["publication_title"],
                     "distance": row_distance,
                     "similarity": similarity,
@@ -392,16 +448,19 @@ class SemanticSearchRepository:
                 DocumentChunk.publication_id.label("publication_id"),
                 DocumentChunk.chunk_index.label("chunk_index"),
                 DocumentChunk.chunk_text.label("text"),
+                DocumentChunk.page_number.label("page_number"),
                 Publication.title.label("publication_title"),
+                Publication.source_file_id.label("source_file_id"),
+                SourceFile.file_hash.label("source_file_hash"),
                 text_score,
             )
             .join(Publication, Publication.id == DocumentChunk.publication_id)
+            .outerjoin(SourceFile, SourceFile.id == Publication.source_file_id)
             .where(or_(*match_conditions))
             .order_by(text_score.desc(), DocumentChunk.id)
             .limit(limit)
         )
-        if self.publication_ids is not None:
-            stmt = stmt.where(DocumentChunk.publication_id.in_(self.publication_ids))
+        stmt = self._apply_publication_filters(stmt)
         result = await self.session.execute(stmt)
         return [
             {
@@ -409,6 +468,9 @@ class SemanticSearchRepository:
                 "publication_id": row["publication_id"],
                 "chunk_index": row["chunk_index"],
                 "text": row["text"],
+                "page_number": row.get("page_number"),
+                "source_file_id": row.get("source_file_id"),
+                "source_file_hash": row.get("source_file_hash"),
                 "publication_title": row["publication_title"],
                 "text_score": float(row["text_score"]),
                 # FTS-only candidates have no cosine score. The downstream

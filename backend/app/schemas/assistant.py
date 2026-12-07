@@ -12,7 +12,7 @@ class AssistantAskRequest(BaseModel):
     limit: int = Field(default=5, ge=1, le=6)
     min_similarity: float = Field(default=0.55, ge=0.0, le=1.0)
     detail_percent: int = Field(default=100, ge=80, le=100)
-    mode: AssistantMode = "auto"
+    mode: AssistantMode = "publications"
 
 
 class AssistantSource(BaseModel):
@@ -22,6 +22,10 @@ class AssistantSource(BaseModel):
     chunk_id: int
     chunk_index: int
     similarity: float
+    page_number: int | None = Field(default=None, ge=1)
+    source_file_id: int | None = None
+    source_file_hash: str | None = None
+    quote: str | None = None
 
 
 class AssistantAnswerBlock(BaseModel):
@@ -67,7 +71,7 @@ class ChatMessageCreate(BaseModel):
     limit: int = Field(default=5, ge=1, le=6)
     min_similarity: float = Field(default=0.55, ge=0.0, le=1.0)
     detail_percent: int = Field(default=100, ge=80, le=100)
-    mode: AssistantMode = "auto"
+    mode: AssistantMode = "publications"
 
 
 class ChatMessageRead(BaseModel):

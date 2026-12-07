@@ -40,7 +40,7 @@ async def test_general_chat_persists_origin_and_continues_without_archive_models
     monkeypatch.setattr(assistant, "get_embedding_service", no_search)
     chat_id = (await client.post("/assistant/chats", json={})).json()["id"]
     for content in ["Привет", "А расскажи ещё"]:
-        response = await client.post(f"/assistant/chats/{chat_id}/messages", json={"content": content})
+        response = await client.post(f"/assistant/chats/{chat_id}/messages", json={"content": content, "mode": "general"})
         assert response.status_code == 200, response.text
         message = response.json()["assistant_message"]
         assert message["answer_origin"] == "external"

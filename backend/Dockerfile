@@ -11,7 +11,7 @@ RUN apt-get update \
         tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
+COPY requirements.txt requirements-security.txt ./
 
 RUN pip install --no-cache-dir -r requirements.txt
 

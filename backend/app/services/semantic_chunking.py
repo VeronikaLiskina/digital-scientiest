@@ -16,11 +16,6 @@ CHUNK_OVERLAP_TOKENS = 75
 MIN_OVERLAP_TOKENS = 50
 MAX_OVERLAP_TOKENS = 100
 
-TABLE_CAPTION_RE = re.compile(
-    r"\b(?:table|tab\.?|табл\.?|таблица|продолжение\s+табл)\b",
-    re.IGNORECASE,
-)
-NUMBER_RE = re.compile(r"[-+]?\d+(?:[.,]\d+)?")
 TOKEN_RE = re.compile(r"\w+|[^\w\s]", re.UNICODE)
 SENTENCE_BOUNDARY_RE = re.compile(
     r"(?<=[.!?…])(?:[\"'»”\)\]]*)\s+(?=[\"'«“\(\[]*[A-ZА-ЯЁ0-9])"
@@ -62,39 +57,6 @@ class SemanticChunk:
     token_count: int
 
 
-def looks_like_table_line(line: str) -> bool:
-    line = " ".join(line.split())
-
-    if not line:
-        return True
-
-    if TABLE_CAPTION_RE.search(line) and len(line) < 120:
-        return True
-
-    numbers = NUMBER_RE.findall(line)
-
-    if len(numbers) < 6:
-        return False
-
-    non_space_chars = [char for char in line if not char.isspace()]
-
-    if not non_space_chars:
-        return True
-
-    numeric_chars = sum(
-        1
-        for char in non_space_chars
-        if char.isdigit() or char in ".,;:+-<>"
-    )
-    digit_ratio = numeric_chars / len(non_space_chars)
-    words = re.findall(r"[A-Za-zА-Яа-яЁё]{3,}", line)
-
-    if len(numbers) >= 10 and digit_ratio >= 0.35:
-        return True
-
-    return len(numbers) >= 6 and len(words) <= 4 and digit_ratio >= 0.45
-
-
 def clean_text_for_semantic_chunking(text: str) -> str:
     lines: list[str] = []
 
@@ -106,9 +68,8 @@ def clean_text_for_semantic_chunking(text: str) -> str:
                 lines.append("")
             continue
 
-        if looks_like_table_line(line):
-            continue
-
+        # Numeric rows and captions are evidence. Removing them made table
+        # questions unanswerable even when the PDF had been fully imported.
         lines.append(line)
 
     cleaned = "\n".join(lines)

@@ -4,9 +4,10 @@ from sqlalchemy import String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
-from app.models.associations import publication_authors
+from app.models.associations import author_laboratories, publication_authors
 
 if TYPE_CHECKING:
+    from app.models.laboratory import Laboratory
     from app.models.publication import Publication
 
 
@@ -27,6 +28,12 @@ class Author(Base):
         nullable=True,
     )
     organization: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+    laboratories: Mapped[list["Laboratory"]] = relationship(
+        secondary=author_laboratories,
+        back_populates="authors",
+        passive_deletes=True,
+    )
 
     publications: Mapped[list["Publication"]] = relationship(
         secondary=publication_authors,

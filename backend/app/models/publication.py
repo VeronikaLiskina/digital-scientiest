@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
 
-from sqlalchemy import ForeignKey, Integer, String
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
 class Publication(Base):
     __tablename__ = "publications"
+    __table_args__ = (CheckConstraint("review_status IN ('unreviewed', 'needs_review', 'verified')", name="ck_publications_review_status"),)
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
 
@@ -36,6 +37,8 @@ class Publication(Base):
     publication_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
     doi: Mapped[str | None] = mapped_column(String(255), nullable=True)
     status: Mapped[str] = mapped_column(String(50), default="draft", nullable=False)
+    review_status: Mapped[str] = mapped_column(String(30), default="unreviewed", server_default="unreviewed", nullable=False)
+    external_sharing_allowed: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
 
     source_file: Mapped["SourceFile | None"] = relationship(
         back_populates="publication",

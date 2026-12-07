@@ -135,13 +135,14 @@ async def test_multiple_filter_followups_and_count_use_same_selection(client):
 async def test_coauthors_require_every_named_person_and_respect_initials(client):
     demonterova = (await client.post("/api/authors", json={"full_name": "Демонтерова Е.И."})).json()["id"]
     sidorov = (await client.post("/api/authors", json={"full_name": "Сидоров С.С."})).json()["id"]
-    joint = (await client.post("/api/publications", json={"title": "Joint study", "author_ids": [demonterova, sidorov]})).json()["id"]
-    only_demonterova = (await client.post("/api/publications", json={"title": "Another study", "author_ids": [demonterova]})).json()["id"]
+    ivanov = (await client.post("/api/authors", json={"full_name": "Иванов А.В."})).json()["id"]
+    joint = (await client.post("/api/publications", json={"title": "Joint study", "author_ids": [demonterova, sidorov, ivanov]})).json()["id"]
+    ivanov_with_demonterova = (await client.post("/api/publications", json={"title": "Another study", "author_ids": [demonterova, ivanov]})).json()["id"]
     await client.post("/api/publications", json={"title": "Other author", "author_ids": [sidorov]})
     data = await ask(client, "Какие публикации написаны совместно Сидоровым С.С. и Демонтеровой Е.И.?")
     assert {p["publication_id"] for p in data["catalog"]["items"]} == {joint}
     data = await ask(client, "Какие публикации написаны совместно Ивановым А.В. и Демонтеровой Е.И.?")
-    assert {p["publication_id"] for p in data["catalog"]["items"]} == {joint, only_demonterova}
+    assert {p["publication_id"] for p in data["catalog"]["items"]} == {joint, ivanov_with_demonterova}
     data = await ask(client, "Покажи публикации автора Иванова А.Б.")
     assert data["catalog"]["total"] == 0
 

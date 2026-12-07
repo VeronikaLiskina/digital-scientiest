@@ -186,7 +186,14 @@ def validate_human_answer(
     latin_count = len(LATIN_RE.findall(text))
 
     if expected_language == "ru":
-        if cyrillic_count == 0 or latin_count > max(12, cyrillic_count * 0.2):
+        # Instrument names, manufacturers and acronyms are labels, not English
+        # prose. Counting their letters rejected otherwise correct answers
+        # about e.g. ICP-MS Element XR (ThermoFisher Scientific).
+        prose_latin_count = sum(
+            len(word) for word in re.findall(r"[A-Za-z]+", text)
+            if not word[0].isupper()
+        )
+        if cyrillic_count == 0 or prose_latin_count > max(12, cyrillic_count * 0.2):
             raise LLMGenerationError("Модель вернула ответ не на русском языке")
     elif expected_language == "en":
         if latin_count == 0 or cyrillic_count > max(12, latin_count * 0.2):

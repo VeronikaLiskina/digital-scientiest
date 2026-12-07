@@ -48,6 +48,7 @@ type ExtractedWithMatches = {
   title_source?: string | null;
   title_confidence?: string | null;
   title_warning?: string | null;
+  metadata_warnings?: string[];
   year?: number | null;
   language?: string | null;
   publication_type?: string | null;
@@ -143,6 +144,7 @@ export function PublicationCreatePage() {
           [
             "Данные автоматически извлечены из PDF. Проверьте название, авторов, темы и ключевые слова перед сохранением.",
             extracted.title_warning,
+            ...(extracted.metadata_warnings ?? []),
             extracted.keywords_source === "suggested" ? "Ключевые слова предложены системой по тексту публикации — проверьте их." : null,
           ]
             .filter(Boolean)
@@ -300,6 +302,7 @@ export function PublicationCreatePage() {
         [
           "Данные автоматически извлечены из PDF. Проверьте название, авторов, темы и ключевые слова перед сохранением.",
           extracted.title_warning,
+          ...(extracted.metadata_warnings ?? []),
           extracted.keywords_source === "suggested" ? "Ключевые слова предложены системой по тексту публикации — проверьте их." : null,
         ]
           .filter(Boolean)

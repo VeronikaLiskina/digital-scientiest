@@ -11,6 +11,13 @@ from app.services import pdf_processing
 from app.api import assistant
 from app.services.pdf_processing import TextBlock, process_pdf_file
 from conftest import TestingSessionLocal
+from pdf_fixtures import make_pdf
+
+
+@pytest.fixture(autouse=True)
+def isolated_uploads(monkeypatch, tmp_path):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
 
 
 class FakeEmbeddingService:
@@ -35,7 +42,7 @@ async def test_process_pdf_file_saves_embeddings_and_cleans_chunk_text(
     tmp_path,
 ):
     pdf_path = tmp_path / "publication.pdf"
-    pdf_path.write_bytes(b"%PDF-1.4")
+    pdf_path.write_bytes(make_pdf())
 
     def fake_extract_text_blocks(file_path):
         assert file_path == pdf_path
@@ -102,7 +109,7 @@ async def test_process_pdf_file_saves_embeddings_and_cleans_chunk_text(
 @pytest.mark.asyncio
 async def test_process_pdf_file_uses_semantic_chunking(monkeypatch, tmp_path):
     pdf_path = tmp_path / "publication.pdf"
-    pdf_path.write_bytes(b"%PDF-1.4")
+    pdf_path.write_bytes(make_pdf())
 
     def fake_extract_text_blocks(file_path):
         assert file_path == pdf_path
@@ -172,10 +179,10 @@ async def test_process_pdf_file_uses_semantic_chunking(monkeypatch, tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_split_text_block_filters_numeric_table_noise(monkeypatch):
+async def test_split_text_block_preserves_numeric_table_evidence(monkeypatch):
     async def fake_split_text_into_semantic_chunks(text, embedding_service):
-        assert "51.68" not in text
-        assert "Continuation of table" not in text
+        assert "51.68" in text
+        assert "Continuation of table" in text
         assert "Magmatic rocks" in text
         return []
 
@@ -205,15 +212,15 @@ async def test_split_text_block_filters_numeric_table_noise(monkeypatch):
     assert len(chunks) == 1
     assert "Magmatic rocks" in chunks[0]
     assert "regional volcanic record" in chunks[0]
-    assert "SiO2 51.68" not in chunks[0]
-    assert "Al2O3 13.95" not in chunks[0]
-    assert "Continuation of table" not in chunks[0]
+    assert "SiO2 51.68" in chunks[0]
+    assert "Al2O3 13.95" in chunks[0]
+    assert "Continuation of table" in chunks[0]
 
 
 @pytest.mark.asyncio
 async def test_process_pdf_file_logs_processing_failure(monkeypatch, tmp_path):
     pdf_path = tmp_path / "publication.pdf"
-    pdf_path.write_bytes(b"%PDF-1.4")
+    pdf_path.write_bytes(make_pdf())
 
     def fake_extract_text_blocks(file_path):
         assert file_path == pdf_path
@@ -284,8 +291,12 @@ async def test_process_pdf_file_logs_processing_failure(monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 async def test_pdf_to_embeddings_to_hybrid_assistant_sources(monkeypatch, tmp_path):
+    from app.services import ai_configuration
+
+    # This retrieval test uses a local fake LLM and explicitly reviewed data.
+    monkeypatch.setattr(ai_configuration, "external_transfer_allowed", lambda: True)
     pdf_path = tmp_path / "hybrid-publication.pdf"
-    pdf_path.write_bytes(b"%PDF-1.4")
+    pdf_path.write_bytes(make_pdf())
 
     monkeypatch.setattr(
         pdf_processing,
@@ -340,6 +351,8 @@ async def test_pdf_to_embeddings_to_hybrid_assistant_sources(monkeypatch, tmp_pa
             title="Химический состав проб",
             language="ru",
             status="draft",
+            review_status="verified",
+            external_sharing_allowed=True,
         )
         session.add(publication)
         await session.commit()

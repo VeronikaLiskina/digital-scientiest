@@ -1,5 +1,4 @@
 from collections import Counter
-from datetime import datetime
 from dataclasses import replace
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -19,6 +18,8 @@ from app.services.publication_metadata_models import (
 )
 from app.utils.text_quality import has_text_corruption, is_readable_text
 from app.utils.normalization import format_author_display_name as canonical_author_name
+from app.utils.normalization import author_names_match
+from app.services.metadata_evidence import article_dois, article_year, before_references, header_text, normalize_doi
 
 
 logger = logging.getLogger(__name__)
@@ -614,30 +615,12 @@ def _detect_language(text: str, fallback_text: str | None = None) -> str | None:
 
 
 def _extract_doi(text: str) -> str | None:
-    match = DOI_RE.search(text)
-    if match is None:
-        return None
-
-    return match.group(0).rstrip(".,);]")
+    candidates = article_dois(text)
+    return candidates[0] if len(candidates) == 1 else None
 
 
 def _extract_year(text: str, filename_title: str | None = None) -> int | None:
-    # В верхней части статьи часто встречаются ISSN вроде 2078-502x.
-    # Это не год публикации, поэтому ограничиваем годы текущим временем.
-    head = text[:8000]
-    years = [int(match.group(1)) for match in YEAR_RE.finditer(head)]
-
-    if filename_title:
-        years.extend(int(match.group(1)) for match in YEAR_RE.finditer(filename_title))
-
-    max_reasonable_year = datetime.now().year + 1
-    valid_years = [
-        year
-        for year in years
-        if 1900 <= year <= max_reasonable_year
-    ]
-
-    return max(valid_years) if valid_years else None
+    return article_year(text, filename_title)
 
 
 def _line_looks_like_author_list(line: str) -> bool:
@@ -1833,16 +1816,7 @@ def _extract_authors(
 
 
 def _extract_text_before_references(text: str) -> str:
-    match = re.search(
-        r"\n\s*(?:references|список\s+литературы|литература)\b",
-        text,
-        flags=re.IGNORECASE,
-    )
-
-    if match is None:
-        return text
-
-    return text[:match.start()]
+    return before_references(text)
 
 
 def _extract_meaningful_metadata_text(text: str, *, limit: int = 30000) -> str:
@@ -2651,12 +2625,13 @@ def _merge_ai_publication_analysis(
     title_source = extracted.title_source
     title_confidence = extracted.title_confidence
     title_warning = extracted.title_warning
+    warnings = list(extracted.metadata_warnings)
     ai_title = _clean_metadata_line(analysis.title or "")
 
     if (
         ai_title
         and not _is_bad_extracted_title(ai_title)
-        and _normalize_for_search(ai_title) in _normalize_for_search(full_text)
+        and _normalize_for_search(ai_title) in _normalize_for_search(before_references(full_text))
         and _ai_field_confidence(analysis, "title", default=0.8) >= 0.65
         and (
             not title
@@ -2668,16 +2643,29 @@ def _merge_ai_publication_analysis(
         title_source = "ai"
         title_confidence = "medium"
         title_warning = None
+    elif ai_title and _normalize_for_search(ai_title) not in _normalize_for_search(before_references(full_text)):
+        warnings.append('Название, предложенное ИИ, не найдено в тексте статьи и не добавлено. Проверьте название вручную.')
 
     year = extracted.year
 
     if year is None and _ai_field_confidence(analysis, "year", default=0.8) >= 0.6:
-        year = analysis.year
+        if analysis.year is not None and analysis.year == _extract_year(full_text):
+            year = analysis.year
+        elif analysis.year is not None:
+            warnings.append('Год, предложенный ИИ, не подтверждён выходными данными PDF. Проверьте год вручную.')
+    elif analysis.year is not None and year != analysis.year:
+        warnings.append('Год от ИИ отличается от извлечённого года. Сохранён исходный вариант; проверьте его.')
 
     doi = extracted.doi
 
     if doi is None and _ai_field_confidence(analysis, "doi", default=0.8) >= 0.7:
-        doi = analysis.doi
+        candidate_doi = normalize_doi(analysis.doi)
+        if candidate_doi is not None and candidate_doi == _extract_doi(full_text):
+            doi = candidate_doi
+        elif analysis.doi:
+            warnings.append('DOI, предложенный ИИ, не подтверждён в заголовочных данных PDF и не добавлен.')
+    elif analysis.doi and normalize_doi(analysis.doi) != normalize_doi(doi):
+        warnings.append('DOI от ИИ отличается от извлечённого DOI. Проверьте идентификатор вручную.')
 
     language = extracted.language or _detect_language(
         full_text,
@@ -2685,12 +2673,19 @@ def _merge_ai_publication_analysis(
     )
 
     ai_authors = _normalize_ai_authors(analysis.authors)
-    authors = _merge_ai_list_if_confident(
-        extracted.authors,
-        ai_authors,
-        confidence=_ai_field_confidence(analysis, "authors", default=0.8),
-        prefer_ai_threshold=0.75,
-    )
+    authors = list(extracted.authors)
+    authors_source = extracted.authors_source
+    header_authors = _extract_authors_from_lines(header_text(full_text).splitlines(), max_lines=None)
+    if ai_authors:
+        confirmed = bool(header_authors) and all(any(author_names_match(candidate, source) for source in header_authors) for candidate in ai_authors)
+        if not confirmed:
+            warnings.append('Список авторов от ИИ не подтверждён заголовком PDF и не добавлен. Проверьте авторов вручную.')
+        elif not authors:
+            # Use header order rather than the model's self-reported order.
+            authors = [name for name in header_authors if any(author_names_match(name, candidate) for candidate in ai_authors)]
+            authors_source = 'ocr' if extracted.authors_source == 'ocr' else 'ai_checked'
+        elif not all(any(author_names_match(candidate, name) for name in authors) for candidate in ai_authors):
+            warnings.append('Списки авторов различаются. Сохранён список из PDF в исходном порядке; проверьте его.')
 
     explicit_keywords = _extract_keywords(full_text)
     keywords = explicit_keywords or extracted.keywords
@@ -2716,7 +2711,8 @@ def _merge_ai_publication_analysis(
         title_confidence=title_confidence,
         title_warning=title_warning,
         keywords_source="explicit" if explicit_keywords else extracted.keywords_source,
-        authors_source=extracted.authors_source,
+        authors_source=authors_source,
+        metadata_warnings=list(dict.fromkeys(warnings)),
     )
 
 
@@ -2853,6 +2849,12 @@ def _extract_publication_metadata_from_pages(
 
     extracted.authors_source = "ocr" if any(page.source == "ocr" for page in pages) else "native"
     extracted.keywords_source = "explicit" if explicit_keywords else ("suggested" if keywords else "none")
+    if extracted.year is None:
+        extracted.metadata_warnings.append('Год публикации не удалось однозначно определить. Заполните или проверьте его вручную.')
+    elif _extract_year(full_text) is None:
+        extracted.metadata_warnings.append('Год взят из имени файла. Проверьте его по оригиналу PDF.')
+    if len(article_dois(full_text)) > 1:
+        extracted.metadata_warnings.append('Найдено несколько разных DOI. Идентификатор оставлен пустым для ручной проверки.')
     return _sanitize_metadata(extracted)
 
 

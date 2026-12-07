@@ -6,3 +6,12 @@ __pycache__
 .git
 node_modules
 dist
+.env
+.local-pilot-access.txt
+.test-tmp*
+.tmp
+tmp
+exports
+*.dump
+*.backup
+*.tsbuildinfo

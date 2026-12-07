@@ -12,13 +12,14 @@ export interface DictionaryListItem {
 interface DictionaryListProps {
   items: DictionaryListItem[];
   emptyText: string;
-  onEdit: (item: DictionaryListItem) => void;
-  onDelete: (item: DictionaryListItem) => void;
+  onEdit?: (item: DictionaryListItem) => void;
+  onDelete?: (item: DictionaryListItem) => void;
+  disabled?: boolean;
 }
 
 const VISIBLE_COUNT = 6;
 
-export function DictionaryList({ items, emptyText, onEdit, onDelete }: DictionaryListProps) {
+export function DictionaryList({ items, emptyText, onEdit, onDelete, disabled = false }: DictionaryListProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const visibleItems = isExpanded ? items : items.slice(0, VISIBLE_COUNT);
   const hiddenCount = items.length - VISIBLE_COUNT;
@@ -33,8 +34,9 @@ export function DictionaryList({ items, emptyText, onEdit, onDelete }: Dictionar
             key={item.id}
             title={item.title}
             subtitle={item.subtitle}
-            onEdit={() => onEdit(item)}
-            onDelete={() => onDelete(item)}
+            onEdit={onEdit ? () => onEdit(item) : undefined}
+            onDelete={onDelete ? () => onDelete(item) : undefined}
+            disabled={disabled}
           />
         ))}
 

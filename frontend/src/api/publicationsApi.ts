@@ -93,5 +93,7 @@ export const publicationsApi = {
     ),
   update: (id: number, data: PublicationFormData) =>
     apiClient.patch<Publication>(`/publications/${id}`, normalizePublicationForm(data)),
+  updateReview: (id: number, data: Pick<Partial<Publication>, "review_status" | "external_sharing_allowed">) =>
+    apiClient.patch<Publication>(`/publications/${id}`, data),
   delete: (id: number) => apiClient.delete<void>(`/publications/${id}`),
 };

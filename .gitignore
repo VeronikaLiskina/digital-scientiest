@@ -12,6 +12,16 @@ dist/
 *.tsbuildinfo
 postgres_data/
 .codex-*-test*/
-.test-tmp*/
 .tmp_pytest/
 backend/uploads/
+backend/private_config/
+.local-pilot-access.txt
+*.dump
+*.backup
+exports/
+.test-tmp*
+.tmp/
+/tmp/
+/docs/assistant-*.md
+/docs/pilot-*/
+/docs/superpowers/

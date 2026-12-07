@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     database_url: str
     database_echo: bool = False
     upload_dir: str = "uploads"
+    max_upload_bytes: int = Field(default=50 * 1024 * 1024, gt=0)
+    llm_encryption_key: SecretStr = SecretStr("")
+    ai_config_path: str = "private_config/ai-settings.json"
+    external_ai_allowed: bool = False
 
     embedding_model_name: str = E5_MODEL_NAME
     embedding_batch_size: int = 16

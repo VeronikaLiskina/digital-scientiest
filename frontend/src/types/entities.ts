@@ -7,6 +7,12 @@ export interface Author {
   organization?: string | null;
 }
 
+export interface Laboratory {
+  id: EntityId;
+  name: string;
+  authors: Author[];
+}
+
 export interface Topic {
   id: EntityId;
   name: string;
@@ -21,7 +27,7 @@ export interface Keyword {
 export interface SourceFile {
   id: EntityId;
   file_name: string;
-  file_path: string;
+  pdf_available: boolean;
   file_type: string;
   file_hash?: string | null;
   pdf_quality?: string | null;
@@ -32,6 +38,8 @@ export interface SourceFile {
 }
 
 export interface Publication {
+  review_status: "unreviewed" | "needs_review" | "verified";
+  external_sharing_allowed: boolean;
   id: EntityId;
   title: string;
   year?: number | null;

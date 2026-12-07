@@ -35,8 +35,6 @@ export function PublicationFormFields({
   const extractedClassName = highlightExtracted
     ? "publication-form__field_review"
     : undefined;
-  const requiredAuthors = authors.filter((author) => author.is_required);
-  const requiredIds = requiredAuthors.map((author) => author.id);
 
   return (
     <div className="publication-form">
@@ -109,8 +107,7 @@ export function PublicationFormFields({
 
       <DictionarySection
         label="Авторы"
-        values={[...new Set([...formData.author_ids, ...requiredIds])]}
-        lockedValues={requiredIds}
+        values={formData.author_ids}
         options={authors.map((author) => ({ id: author.id, label: author.full_name }))}
         onChange={(values) => onChange("author_ids", values)}
         createLabel="Заполните ФИО автора"
@@ -118,7 +115,6 @@ export function PublicationFormFields({
         createButtonText="+ Добавить автора"
         onCreate={onCreateAuthor}
       >
-        {requiredAuthors.length > 0 && <p className="muted">{requiredAuthors.map((author) => author.full_name).join(", ")} автоматически привязывается к каждой публикации каталога.</p>}
         {showExtractedFields && (
           <ExtractedNamesField
             label="Авторы из PDF"

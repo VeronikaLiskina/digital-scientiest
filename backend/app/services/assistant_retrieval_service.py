@@ -16,6 +16,7 @@ from app.services.source_relevance import (
     diversify_chunks_by_publication,
     filter_relevant_sources,
     is_cross_language_pair,
+    score_source_relevance,
 )
 
 
@@ -99,6 +100,8 @@ class AssistantRetrievalService:
         relevant_candidates = self._apply_relevance_gate(
             question,
             original_candidates,
+            allow_semantic_fallback=True,
+            require_subject_match=True,
         )
 
         translated_candidates: list[dict[str, Any]] = []
@@ -183,6 +186,7 @@ class AssistantRetrievalService:
         candidates: list[dict[str, Any]],
         *,
         allow_semantic_fallback: bool = False,
+        require_subject_match: bool = False,
     ) -> list[dict[str, Any]]:
         relevant = filter_relevant_sources(
             question=question,
@@ -197,10 +201,15 @@ class AssistantRetrievalService:
             for chunk in candidates
             if float(chunk.get("similarity") or 0.0)
             >= MIN_TRANSLATED_SEMANTIC_SIMILARITY
+            and (
+                not require_subject_match
+                or is_cross_language_pair(question, str(chunk.get("text") or ""))
+                or score_source_relevance(question, chunk).matched_specific_tokens
+            )
         ][:MAX_TRANSLATED_SEMANTIC_CANDIDATES]
         return unique_ranked_chunks(
             [*relevant, *semantic_candidates]
-        )[:MAX_TRANSLATED_SEMANTIC_CANDIDATES]
+        )[:HYBRID_TOP_K]
 
     async def _translate_query(
         self,

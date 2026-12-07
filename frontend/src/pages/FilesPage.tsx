@@ -21,7 +21,7 @@ export function FilesPage() {
   }, []);
 
   async function handleDelete(file: SourceFile) {
-    const confirmed = confirm(`Удалить файл "${file.file_name}"?`);
+    const confirmed = confirm(`Удалить запись о файле "${file.file_name}"? Оригинал сохранится на диске.`);
 
     if (!confirmed) return;
 
@@ -69,20 +69,20 @@ export function FilesPage() {
                   <td><StatusBadge value={file.processing_status} /></td>
                   <td>
                     <div className="table-actions">
-                      <a
+                      {file.pdf_available ? <a
                         className="button button_secondary"
                         href={sourceFilesApi.getDownloadUrl(file.id)}
                         target="_blank"
                         rel="noreferrer"
                       >
                         Открыть
-                      </a>
+                      </a> : <span className="muted">PDF недоступен</span>}
                       <button
                         className="button button_danger"
                         type="button"
                         onClick={() => handleDelete(file)}
                       >
-                        Удалить
+                        Удалить запись
                       </button>
                     </div>
                   </td>

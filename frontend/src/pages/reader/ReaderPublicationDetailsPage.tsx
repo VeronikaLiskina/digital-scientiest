@@ -5,8 +5,9 @@ import { documentChunksApi } from "../../api/documentChunksApi";
 import { publicationsApi } from "../../api/publicationsApi";
 import { sourceFilesApi } from "../../api/sourceFilesApi";
 import { PageHeader } from "../../components/common/PageHeader";
-import type { DocumentChunk, Publication } from "../../types/entities";
+import type { DocumentChunk, Publication, SourceFile } from "../../types/entities";
 import { getPublicationTypeLabel } from "../../utils/publicationTypes";
+import { pdfPageUrl, selectedCitationStatus } from "./AssistantSources";
 
 function getChunkText(chunk: DocumentChunk) {
   return chunk.text ?? chunk.chunk_text ?? "";
@@ -36,6 +37,7 @@ export function ReaderPublicationDetailsPage() {
 
   const [publication, setPublication] = useState<Publication | null>(null);
   const [chunks, setChunks] = useState<DocumentChunk[]>([]);
+  const [sourceFile, setSourceFile] = useState<SourceFile | null>(null);
   const [error, setError] = useState("");
   const [chunkError, setChunkError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -45,6 +47,9 @@ export function ReaderPublicationDetailsPage() {
     () => getSelectedChunkId(search, hash),
     [search, hash],
   );
+  const citedVersion = new URLSearchParams(search).get("version");
+  const citationStatus = selectedCitationStatus(selectedChunkId, chunks, isChunksLoading, citedVersion, sourceFile?.file_hash);
+  const selectedChunk = citationStatus === "current" ? chunks.find((chunk) => chunk.id === selectedChunkId) : undefined;
 
   useEffect(() => {
     if (!id) return;
@@ -53,6 +58,8 @@ export function ReaderPublicationDetailsPage() {
     setIsChunksLoading(true);
     setError("");
     setChunkError("");
+    setSourceFile(null);
+    setChunks([]);
 
     publicationsApi
       .getOne(id)
@@ -60,7 +67,10 @@ export function ReaderPublicationDetailsPage() {
         setPublication(data);
         setIsLoading(false);
 
-        return documentChunksApi
+        const fileRequest = data.source_file_id
+          ? sourceFilesApi.getOne(data.source_file_id).then(setSourceFile).catch(() => setSourceFile(null))
+          : Promise.resolve();
+        const chunksRequest = documentChunksApi
           .getAll(data.id)
           .then(setChunks)
           .catch((err) => {
@@ -71,6 +81,7 @@ export function ReaderPublicationDetailsPage() {
                 : "Не удалось загрузить фрагменты публикации",
             );
           });
+        return Promise.all([fileRequest, chunksRequest]);
       })
       .catch((err) => {
         setError(
@@ -86,14 +97,14 @@ export function ReaderPublicationDetailsPage() {
   }, [id]);
 
   useEffect(() => {
-    if (!selectedChunkId || isChunksLoading) return;
+    if (!selectedChunkId || citationStatus !== "current") return;
 
     const target = document.getElementById(`chunk-${selectedChunkId}`);
 
     if (target) {
       target.scrollIntoView({ behavior: "smooth", block: "center" });
     }
-  }, [isChunksLoading, selectedChunkId, chunks.length]);
+  }, [citationStatus, selectedChunkId, chunks.length]);
 
   if (error) {
     return <p className="error">{error}</p>;
@@ -110,17 +121,17 @@ export function ReaderPublicationDetailsPage() {
         description="Карточка публикации для просмотра."
         actions={
           <div className="form-actions">
-            {publication.source_file_id ? (
+            {publication.source_file_id && sourceFile?.pdf_available ? (
               <a
                 className="button"
-                href={sourceFilesApi.getDownloadUrl(publication.source_file_id)}
+                href={pdfPageUrl(sourceFilesApi.getDownloadUrl(publication.source_file_id), selectedChunk?.page_number)}
                 target="_blank"
                 rel="noreferrer"
               >
-                Открыть PDF
+                {selectedChunk?.page_number && selectedChunk.page_number > 0 ? `Открыть PDF на стр. ${selectedChunk.page_number}` : "Открыть PDF"}
               </a>
             ) : (
-              <span className="muted">PDF не привязан</span>
+              <span className="muted">{isChunksLoading ? "Доступность PDF проверяется" : "PDF недоступен или не привязан"}</span>
             )}
 
             <Link className="button button_secondary" to="/publications">
@@ -133,15 +144,17 @@ export function ReaderPublicationDetailsPage() {
       {selectedChunkId && (
         <div className="reader-source-context">
           <strong>Источник из ответа ассистента</strong>
-          <span>
-            Открыт фрагмент #{selectedChunkId}. Он подсвечен ниже в списке
-            текстовых фрагментов.
-          </span>
+          <span>{citationStatus === "loading" ? "Проверяем исходный фрагмент…"
+            : citationStatus === "missing" ? "Исходный фрагмент удалён или изменился после переиндексации. Сохранённая цитата и версия PDF доступны в источниках ответа ассистента."
+              : citationStatus === "changed" ? "Версия документа изменилась или её нельзя подтвердить. Текущие фрагменты могут отличаться от сохранённой цитаты в ответе ассистента."
+                : `Открыт фрагмент #${selectedChunkId}. Он подсвечен ниже.`}</span>
+          {citedVersion && <small>Версия PDF в ответе: {citedVersion}</small>}
         </div>
       )}
 
       <section className="card page-section details">
         <h2>Основная информация</h2>
+        {publication.review_status !== "verified" && <p className="muted">Метаданные этой карточки ещё не сверены администратором с оригиналом. В строгом научном поиске публикация не используется.</p>}
 
         <dl>
           <dt>Год</dt>
@@ -193,7 +206,8 @@ export function ReaderPublicationDetailsPage() {
         ) : chunks.length > 0 ? (
           <div className="reader-source-fragments__list">
             {chunks.map((chunk) => {
-              const isSelected = chunk.id === selectedChunkId;
+              const isSelected = citationStatus === "current" && chunk.id === selectedChunkId;
+              const page = typeof chunk.page_number === "number" && Number.isInteger(chunk.page_number) && chunk.page_number > 0 ? chunk.page_number : null;
 
               return (
                 <article
@@ -207,10 +221,16 @@ export function ReaderPublicationDetailsPage() {
                 >
                   <div className="reader-source-fragment__header">
                     <h3>Фрагмент {chunk.chunk_index ?? chunk.id}</h3>
+                    <span>{page ? `Страница ${page}` : "Страница неизвестна"}</span>
                     {isSelected && <span>Источник ответа</span>}
                   </div>
 
                   <p>{getChunkText(chunk)}</p>
+                  {publication.source_file_id && sourceFile?.pdf_available && (
+                    <a href={pdfPageUrl(sourceFilesApi.getDownloadUrl(publication.source_file_id), page)} target="_blank" rel="noreferrer">
+                      {page ? `Открыть PDF на стр. ${page}` : "Открыть PDF"}
+                    </a>
+                  )}
                 </article>
               );
             })}

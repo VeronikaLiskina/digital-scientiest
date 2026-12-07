@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, replace
 
-from sqlalchemy import and_, case, func, literal, or_, select
+from sqlalchemy import and_, case, func, literal, literal_column, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -37,7 +37,7 @@ class PublicationSearch:
 # One vocabulary for document references. A title lookup must not depend on
 # the genre stored in the publication card (a collection can be tagged article).
 DOCUMENT_NOUN = (
-    r"(?:стат(?:ья|ью|ьи|ей)|публикаци\w*|книг\w*|сборник\w*|документ\w*|"
+    r"(?:стат(?:ья|ью|ьи|ье|ей|ьям|ьях)|публикаци\w*|книг\w*|сборник\w*|документ\w*|"
     r"материал\w*|работ[аыуе]|работ|обзор\w*|монографи\w*|диссертаци\w*|"
     r"отчет\w*|тезис\w*|труд\w*|патент\w*|исследовани\w*|"
     r"publications?|papers?|articles?|studies|books?|reviews?|collections?|"
@@ -68,18 +68,39 @@ class DocumentReference:
 def extract_document_reference(question: str) -> DocumentReference | None:
     """Separate a quoted document title from the action/question around it."""
     text = _normalize_lookup(question)
-    quoted = re.search(r'[«“„"]([^»”"«]+)[»”"]', text)
+    # Match the closing mark belonging to the outer quote style. Titles can
+    # contain another style, e.g. «Insights from “high-Ti” picrites of Karoo».
+    quoted = re.search(r'«([^»]+)»|“([^”]+)”|„([^”]+)”|"([^"]+)"', text)
     if quoted is None:
+        # A Russian content question may name an English article without
+        # quotation marks. Stop at punctuation or the next Cyrillic clause.
+        unquoted = re.search(rf"\b{DOCUMENT_NOUN}\s+([a-z0-9][a-z0-9 /():'–-]*(?:\s+[a-z0-9 /():'–-]+)*)", text)
+        if unquoted and re.match(r"[а-яё]", unquoted[0]) and len(re.findall(r"[a-z]+", unquoted[1])) >= 3:
+            prefix = text[:unquoted.start()]
+            if prefix and not re.fullmatch(rf"{TITLE_LOOKUP_ACTION}\s*", prefix):
+                return DocumentReference(unquoted[1].strip(), catalog_request=False)
         return None
     prefix = text[:quoted.start()].lstrip()
     suffix = text[quoted.end():].strip(" ,;:?.!")
+    title = next(value for value in quoted.groups() if value is not None).strip()
     if not suffix and (TITLE_LOOKUP_PREFIX.fullmatch(prefix) or TITLE_DESCRIPTION_PREFIX.fullmatch(prefix)):
-        return DocumentReference(quoted[1].strip(), catalog_request=True)
+        return DocumentReference(title, catalog_request=True)
     # Content questions need retrieval within the selected document, rather
     # than a catalog card or an unrestricted search across unrelated articles.
     if re.search(rf"\b{DOCUMENT_NOUN}\b", prefix) or re.search(r"\b(?:в|из|in|from)\s*$", prefix):
-        return DocumentReference(quoted[1].strip(), catalog_request=False)
+        return DocumentReference(title, catalog_request=False)
     return None
+
+
+def content_search_question(question: str) -> str:
+    """Once a document is selected, rank passages by the content question."""
+    reference = extract_document_reference(question)
+    if reference is None or reference.catalog_request:
+        return question
+    content = re.sub(re.escape(reference.title), "", question, flags=re.I)
+    content = re.sub(rf"\b(?:в|из|по|in|from)?\s*{DOCUMENT_NOUN}\b", " ", content, flags=re.I)
+    content = content.translate(str.maketrans("", "", '«»“”„"'))
+    return " ".join(content.split()).strip(" ,;?") or question
 
 
 def is_description_followup(question: str) -> bool:
@@ -315,8 +336,11 @@ def normalize_title(text: str) -> str:
 
 def _title_condition(title: str):
     normalized = normalize_title(title)
+    # PDF titles retain compatibility glyphs such as ﬁ/ﬂ. Apply the same
+    # Unicode normalization as _normalize_question before comparing words.
+    stored_title = func.normalize(Publication.title, literal_column("NFKC"))
     stored = func.trim(func.regexp_replace(
-        func.replace(func.lower(Publication.title), "ё", "е"), r"[^[:alnum:]]+", " ", "g",
+        func.replace(func.lower(stored_title), "ё", "е"), r"[^[:alnum:]]+", " ", "g",
     ))
     exact = stored == normalized
     # Whole words only: a surname or a scientific term must not accidentally

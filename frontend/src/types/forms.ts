@@ -3,6 +3,11 @@
   organization: string;
 }
 
+export interface LaboratoryFormData {
+  name: string;
+  author_ids: number[];
+}
+
 export interface TopicFormData {
   name: string;
   description: string;
@@ -13,6 +18,8 @@ export interface KeywordFormData {
 }
 
 export interface PublicationFormData {
+  review_status?: "unreviewed" | "needs_review" | "verified";
+  external_sharing_allowed?: boolean;
   title: string;
   year: string;
   language: string;

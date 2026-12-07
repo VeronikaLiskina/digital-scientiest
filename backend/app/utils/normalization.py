@@ -435,6 +435,11 @@ def _transliterated_token(value: str) -> str:
     return re.sub(r"[^a-z-]", "", value)
 
 
+def normalize_author_identity_token(value: str) -> str:
+    """Compare a written surname or given name without reducing it to an initial."""
+    return _transliterated_token(value)
+
+
 def author_identity_signature(value: str) -> tuple[str, tuple[str, ...]] | None:
     value = _clean_author_value(format_author_display_name(value) or value)
     surname = r"[A-ZА-ЯЁ][A-Za-zА-Яа-яЁё'’\-]+"

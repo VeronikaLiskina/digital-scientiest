@@ -1,6 +1,13 @@
 import pytest
 
+from pdf_fixtures import make_pdf
+
 from app.core.config import settings
+
+
+@pytest.fixture(autouse=True)
+def isolated_uploads(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
 
 
 async def create_author(client, full_name="Иванов Иван Иванович"):
@@ -43,15 +50,9 @@ async def create_keyword(client, name="RAG"):
 
 async def create_source_file(client):
     response = await client.post(
-        "/api/source-files",
-        json={
-            "file_name": "article.pdf",
-            "file_path": "uploads/article.pdf",
-            "file_type": "application/pdf",
-            "processing_status": "new",
-        },
+        "/api/source-files/upload",
+        files={"file": ("article.pdf", make_pdf(), "application/pdf")},
     )
-
     assert response.status_code == 201
     return response.json()
 
@@ -92,8 +93,7 @@ async def test_create_publication_with_relations(client):
     assert data["status"] == "draft"
     assert data["source_file_id"] == source_file["id"]
 
-    assert len(data["authors"]) == 2
-    assert any(item["full_name"] == "Иванов А.В." for item in data["authors"])
+    assert len(data["authors"]) == 1
     assert data["authors"][0]["id"] == author["id"]
 
     assert len(data["topics"]) == 1
@@ -129,8 +129,7 @@ async def test_get_publication_by_id(client):
 
     assert data["id"] == publication_id
     assert data["title"] == "Тестовая публикация"
-    assert len(data["authors"]) == 2
-    assert any(item["full_name"] == "Иванов А.В." for item in data["authors"])
+    assert len(data["authors"]) == 1
     assert data["authors"][0]["id"] == author["id"]
 
 
@@ -224,8 +223,7 @@ async def test_update_publication(client):
     assert data["year"] == 2026
     assert data["status"] == "published"
 
-    assert len(data["authors"]) == 2
-    assert any(item["full_name"] == "Иванов А.В." for item in data["authors"])
+    assert len(data["authors"]) == 1
     assert data["authors"][0]["id"] == second_author["id"]
 
 
@@ -273,25 +271,19 @@ async def test_delete_publication(client):
 
 
 @pytest.mark.asyncio
-async def test_delete_publication_cleans_exclusive_resources_and_keeps_shared(
+async def test_delete_publication_preserves_original_and_all_catalog_entries(
     client,
     monkeypatch,
     tmp_path,
 ):
     monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
-    pdf_path = tmp_path / "publication-cleanup.pdf"
-    pdf_path.write_bytes(b"%PDF-1.4 cleanup test")
-
     source_response = await client.post(
-        "/api/source-files",
-        json={
-            "file_name": pdf_path.name,
-            "file_path": str(pdf_path),
-            "file_type": "application/pdf",
-            "processing_status": "processed",
-        },
+        "/api/source-files/upload",
+        files={"file": ("publication-cleanup.pdf", make_pdf(), "application/pdf")},
     )
     assert source_response.status_code == 201
+    pdf_path = next(tmp_path.glob("*.pdf"))
+    original_bytes = pdf_path.read_bytes()
     source_file_id = source_response.json()["id"]
 
     exclusive_author = await create_author(client, "Exclusive Cleanup Author")
@@ -354,14 +346,14 @@ async def test_delete_publication_cleans_exclusive_resources_and_keeps_shared(
     delete_response = await client.delete(f"/api/publications/{publication_id}")
 
     assert delete_response.status_code == 204
-    assert not pdf_path.exists()
-    assert (await client.get(f"/api/source-files/{source_file_id}")).status_code == 404
+    assert pdf_path.read_bytes() == original_bytes
+    assert (await client.get(f"/api/source-files/{source_file_id}")).status_code == 200
     assert (await client.get(f"/api/document-chunks/{chunk_id}")).status_code == 404
-    assert (await client.get(f"/api/processing-logs/{log_id}")).status_code == 404
+    assert (await client.get(f"/api/processing-logs/{log_id}")).json()["publication_id"] is None
 
-    assert (await client.get(f"/api/authors/{exclusive_author['id']}")).status_code == 404
-    assert (await client.get(f"/api/topics/{exclusive_topic['id']}")).status_code == 404
-    assert (await client.get(f"/api/keywords/{exclusive_keyword['id']}")).status_code == 404
+    assert (await client.get(f"/api/authors/{exclusive_author['id']}")).status_code == 200
+    assert (await client.get(f"/api/topics/{exclusive_topic['id']}")).status_code == 200
+    assert (await client.get(f"/api/keywords/{exclusive_keyword['id']}")).status_code == 200
 
     assert (await client.get(f"/api/authors/{shared_author['id']}")).status_code == 200
     assert (await client.get(f"/api/topics/{shared_topic['id']}")).status_code == 200

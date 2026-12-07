@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 import pytest
+from tests.pilot_archive_fixtures import eligible_archive_db  # noqa: F401
 
 from app.api import assistant
 from app.schemas.assistant import AssistantAskResponse
@@ -349,6 +350,7 @@ def test_general_fallback_prompt_marks_general_knowledge_mode():
 
 async def test_answer_without_relevant_sources_returns_insufficient_information(
     monkeypatch,
+    eligible_archive_db,
 ):
     irrelevant_chunk = {
         "publication_id": 42,
@@ -360,7 +362,7 @@ async def test_answer_without_relevant_sources_returns_insufficient_information(
     }
 
     class IrrelevantRepository:
-        def __init__(self, _db) -> None:
+        def __init__(self, _db, **_policy_scope) -> None:
             pass
 
         async def search_chunks(self, **_kwargs) -> list[dict]:
@@ -378,7 +380,7 @@ async def test_answer_without_relevant_sources_returns_insufficient_information(
         mode="publications",
         limit=5,
         min_similarity=0.55,
-        db=object(),
+        db=eligible_archive_db,
         embedding_service=StubEmbeddingService(),
     )
 
@@ -405,6 +407,7 @@ async def test_answer_without_relevant_sources_returns_insufficient_information(
 
 async def test_answer_without_reranker_matches_returns_insufficient_information(
     monkeypatch,
+    eligible_archive_db,
 ):
     relevant_chunk = {
         "publication_id": 42,
@@ -416,7 +419,7 @@ async def test_answer_without_reranker_matches_returns_insufficient_information(
     }
 
     class SourceRepository:
-        def __init__(self, _db) -> None:
+        def __init__(self, _db, **_policy_scope) -> None:
             pass
 
         async def search_chunks(self, **_kwargs) -> list[dict]:
@@ -440,7 +443,7 @@ async def test_answer_without_reranker_matches_returns_insufficient_information(
         mode="publications",
         limit=5,
         min_similarity=0.55,
-        db=object(),
+        db=eligible_archive_db,
         embedding_service=StubEmbeddingService(),
         reranker_service=RejectingReranker(),
     )
@@ -454,6 +457,7 @@ async def test_answer_without_reranker_matches_returns_insufficient_information(
 
 async def test_reranker_receives_only_gate_matches_and_controls_context_order(
     monkeypatch,
+    eligible_archive_db,
 ):
     first = {
         "publication_id": 1,
@@ -481,7 +485,7 @@ async def test_reranker_receives_only_gate_matches_and_controls_context_order(
     }
 
     class SourceRepository:
-        def __init__(self, _db) -> None:
+        def __init__(self, _db, **_policy_scope) -> None:
             pass
 
         async def search_chunks(self, **_kwargs) -> list[dict]:
@@ -516,7 +520,7 @@ async def test_reranker_receives_only_gate_matches_and_controls_context_order(
         question="Каков возраст цирконов месторождения?",
         limit=5,
         min_similarity=0.55,
-        db=object(),
+        db=eligible_archive_db,
         embedding_service=StubEmbeddingService(),
         reranker_service=reranker,
     )
@@ -531,7 +535,7 @@ async def test_reranker_receives_only_gate_matches_and_controls_context_order(
     ]
 
 
-async def test_answer_returns_sources_with_exact_public_contract(monkeypatch):
+async def test_answer_returns_sources_with_exact_public_contract(monkeypatch, eligible_archive_db):
     chunk = {
         "publication_id": 42,
         "publication_title": "Магматизм Сибири",
@@ -542,7 +546,7 @@ async def test_answer_returns_sources_with_exact_public_contract(monkeypatch):
     }
 
     class SourceRepository:
-        def __init__(self, _db) -> None:
+        def __init__(self, _db, **_policy_scope) -> None:
             pass
 
         async def search_chunks(self, **_kwargs) -> list[dict]:
@@ -570,7 +574,7 @@ async def test_answer_returns_sources_with_exact_public_contract(monkeypatch):
         question="Какие этапы имеет магматизм?",
         limit=5,
         min_similarity=0.55,
-        db=object(),
+        db=eligible_archive_db,
         embedding_service=StubEmbeddingService(),
     )
 
@@ -582,6 +586,10 @@ async def test_answer_returns_sources_with_exact_public_contract(monkeypatch):
             "chunk_id": 7,
             "chunk_index": 3,
             "similarity": 0.91,
+            "page_number": None,
+            "source_file_id": None,
+            "source_file_hash": None,
+            "quote": chunk["text"],
         }
     ]
     assert set(result["sources"][0]) == {
@@ -591,6 +599,10 @@ async def test_answer_returns_sources_with_exact_public_contract(monkeypatch):
         "chunk_id",
         "chunk_index",
         "similarity",
+        "page_number",
+        "source_file_id",
+        "source_file_hash",
+        "quote",
     }
     assert result["answer_blocks"] == [
         {
@@ -602,7 +614,7 @@ async def test_answer_returns_sources_with_exact_public_contract(monkeypatch):
     assert AssistantAskResponse(**result).model_dump()["sources"] == result["sources"]
 
 
-async def test_answer_does_not_attach_unused_retrieval_sources(monkeypatch):
+async def test_answer_does_not_attach_unused_retrieval_sources(monkeypatch, eligible_archive_db):
     chunks = [
         {
             "publication_id": 1,
@@ -623,7 +635,7 @@ async def test_answer_does_not_attach_unused_retrieval_sources(monkeypatch):
     ]
 
     class SourceRepository:
-        def __init__(self, _db) -> None:
+        def __init__(self, _db, **_policy_scope) -> None:
             pass
 
         async def search_chunks(self, **_kwargs) -> list[dict]:
@@ -656,7 +668,7 @@ async def test_answer_does_not_attach_unused_retrieval_sources(monkeypatch):
         question="Когда начался магматизм региона?",
         limit=5,
         min_similarity=0.55,
-        db=object(),
+        db=eligible_archive_db,
         embedding_service=StubEmbeddingService(),
     )
 
@@ -670,7 +682,7 @@ async def test_answer_does_not_attach_unused_retrieval_sources(monkeypatch):
     assert len(llm_service.prompts) == 1
 
 
-async def test_answer_allows_insufficient_block_without_sources(monkeypatch):
+async def test_answer_allows_insufficient_block_without_sources(monkeypatch, eligible_archive_db):
     chunk = {
         "publication_id": 1,
         "publication_title": "Магматизм региона",
@@ -681,7 +693,7 @@ async def test_answer_allows_insufficient_block_without_sources(monkeypatch):
     }
 
     class SourceRepository:
-        def __init__(self, _db) -> None:
+        def __init__(self, _db, **_policy_scope) -> None:
             pass
 
         async def search_chunks(self, **_kwargs) -> list[dict]:
@@ -702,7 +714,7 @@ async def test_answer_allows_insufficient_block_without_sources(monkeypatch):
         mode="publications",
         limit=5,
         min_similarity=0.55,
-        db=object(),
+        db=eligible_archive_db,
         embedding_service=StubEmbeddingService(),
     )
 
@@ -710,7 +722,7 @@ async def test_answer_allows_insufficient_block_without_sources(monkeypatch):
     assert result["sources"] == []
 
 
-async def test_answer_synthesizes_multiple_relevant_chunks(monkeypatch):
+async def test_answer_synthesizes_multiple_relevant_chunks(monkeypatch, eligible_archive_db):
     chunks = [
         {
             "publication_id": 1,
@@ -731,7 +743,7 @@ async def test_answer_synthesizes_multiple_relevant_chunks(monkeypatch):
     ]
 
     class SourceRepository:
-        def __init__(self, _db) -> None:
+        def __init__(self, _db, **_policy_scope) -> None:
             pass
 
         async def search_chunks(self, **_kwargs) -> list[dict]:
@@ -754,7 +766,7 @@ async def test_answer_synthesizes_multiple_relevant_chunks(monkeypatch):
         question="Какие этапы магматизма региона описаны?",
         limit=5,
         min_similarity=0.55,
-        db=object(),
+        db=eligible_archive_db,
         embedding_service=StubEmbeddingService(),
     )
 
@@ -768,7 +780,7 @@ async def test_answer_synthesizes_multiple_relevant_chunks(monkeypatch):
     ]
 
 
-async def test_russian_question_retries_noisy_answer_and_returns_clean_text(monkeypatch):
+async def test_russian_question_retries_noisy_answer_and_returns_clean_text(monkeypatch, eligible_archive_db):
     chunk = {
         "publication_id": 1,
         "publication_title": "Возраст магматизма",
@@ -779,7 +791,7 @@ async def test_russian_question_retries_noisy_answer_and_returns_clean_text(monk
     }
 
     class SourceRepository:
-        def __init__(self, _db) -> None:
+        def __init__(self, _db, **_policy_scope) -> None:
             pass
 
         async def search_chunks(self, **_kwargs) -> list[dict]:
@@ -820,7 +832,7 @@ async def test_russian_question_retries_noisy_answer_and_returns_clean_text(monk
         question="Каков возраст магматизма региона?",
         limit=5,
         min_similarity=0.55,
-        db=object(),
+        db=eligible_archive_db,
         embedding_service=StubEmbeddingService(),
     )
 
@@ -833,6 +845,7 @@ async def test_russian_question_retries_noisy_answer_and_returns_clean_text(monk
 
 async def test_russian_answer_retries_mixed_ocr_name_and_unrequested_authors(
     monkeypatch,
+    eligible_archive_db,
 ):
     chunk = {
         "publication_id": 1,
@@ -848,7 +861,7 @@ async def test_russian_answer_retries_mixed_ocr_name_and_unrequested_authors(
     }
 
     class SourceRepository:
-        def __init__(self, _db) -> None:
+        def __init__(self, _db, **_policy_scope) -> None:
             pass
 
         async def search_chunks(self, **_kwargs) -> list[dict]:
@@ -883,7 +896,7 @@ async def test_russian_answer_retries_mixed_ocr_name_and_unrequested_authors(
         question="Каково геологическое строение территории?",
         limit=5,
         min_similarity=0.55,
-        db=object(),
+        db=eligible_archive_db,
         embedding_service=StubEmbeddingService(),
     )
 
@@ -897,6 +910,7 @@ async def test_russian_answer_retries_mixed_ocr_name_and_unrequested_authors(
 
 async def test_answer_refuses_plain_text_fallback_without_precise_citations(
     monkeypatch,
+    eligible_archive_db,
 ):
     chunk = {
         "publication_id": 1,
@@ -908,7 +922,7 @@ async def test_answer_refuses_plain_text_fallback_without_precise_citations(
     }
 
     class SourceRepository:
-        def __init__(self, _db) -> None:
+        def __init__(self, _db, **_policy_scope) -> None:
             pass
 
         async def search_chunks(self, **_kwargs) -> list[dict]:
@@ -941,7 +955,7 @@ async def test_answer_refuses_plain_text_fallback_without_precise_citations(
             question="Каков возраст магматизма региона?",
             limit=5,
             min_similarity=0.55,
-            db=object(),
+            db=eligible_archive_db,
             embedding_service=StubEmbeddingService(),
         )
 
@@ -1241,6 +1255,7 @@ def test_relevance_filter_allows_only_clear_cross_language_semantic_winner():
 
 async def test_assistant_searches_original_and_automatically_translated_queries(
     monkeypatch,
+    eligible_archive_db,
 ):
     incomplete_same_language_candidate = {
         "publication_id": 99,
@@ -1268,7 +1283,7 @@ async def test_assistant_searches_original_and_automatically_translated_queries(
     class BilingualRepository:
         queries: list[str] = []
 
-        def __init__(self, _db) -> None:
+        def __init__(self, _db, **_policy_scope) -> None:
             pass
 
         async def search_chunks(self, **kwargs) -> list[dict]:
@@ -1308,7 +1323,7 @@ async def test_assistant_searches_original_and_automatically_translated_queries(
         question="Какие два возрастных этапа вулканизма выделены в районе реки Уда?",
         limit=5,
         min_similarity=0.55,
-        db=object(),
+        db=eligible_archive_db,
         embedding_service=StubEmbeddingService(),
         reranker_service=reranker,
     )
@@ -1323,6 +1338,7 @@ async def test_assistant_searches_original_and_automatically_translated_queries(
 
 async def test_assistant_skips_translation_for_two_strong_initial_chunks(
     monkeypatch,
+    eligible_archive_db,
 ):
     chunks = [
         {
@@ -1348,7 +1364,7 @@ async def test_assistant_skips_translation_for_two_strong_initial_chunks(
     class SourceRepository:
         calls = 0
 
-        def __init__(self, _db) -> None:
+        def __init__(self, _db, **_policy_scope) -> None:
             pass
 
         async def search_chunks(self, **_kwargs) -> list[dict]:
@@ -1374,7 +1390,7 @@ async def test_assistant_skips_translation_for_two_strong_initial_chunks(
         question="Which natural processes can trigger a megaflood?",
         limit=5,
         min_similarity=0.55,
-        db=object(),
+        db=eligible_archive_db,
         embedding_service=StubEmbeddingService(),
         reranker_service=StubRerankerService(),
     )
@@ -1385,6 +1401,7 @@ async def test_assistant_skips_translation_for_two_strong_initial_chunks(
 
 async def test_translated_retrieval_sends_strong_semantic_candidates_to_reranker(
     monkeypatch,
+    eligible_archive_db,
 ):
     translated_chunk = {
         "publication_id": 7,
@@ -1399,7 +1416,7 @@ async def test_translated_retrieval_sends_strong_semantic_candidates_to_reranker
     }
 
     class BilingualRepository:
-        def __init__(self, _db) -> None:
+        def __init__(self, _db, **_policy_scope) -> None:
             pass
 
         async def search_chunks(self, **kwargs) -> list[dict]:
@@ -1437,7 +1454,7 @@ async def test_translated_retrieval_sends_strong_semantic_candidates_to_reranker
         question="Что авторы называют мегапаводком?",
         limit=5,
         min_similarity=0.55,
-        db=object(),
+        db=eligible_archive_db,
         embedding_service=StubEmbeddingService(),
         reranker_service=reranker,
     )

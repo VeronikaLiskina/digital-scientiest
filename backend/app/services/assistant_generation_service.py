@@ -10,10 +10,12 @@ from app.services.assistant_answer_service import (
     validate_human_answer,
 )
 from app.services.assistant_chat_service import source_id
+from app.services.assistant_citation_service import citation_snapshot
 from app.services.assistant_retrieval_service import unique_ranked_chunks
 from app.services.llm.base import LLMGenerationError
 from app.services.local_llm_service import LocalLLMService
 from app.services.prompt_builder import build_rag_context, build_rag_prompt
+from app.services.scientific_grounding import ScientificGroundingError, validate_scientific_grounding
 
 
 logger = logging.getLogger(__name__)
@@ -28,6 +30,7 @@ def build_answer_sources(chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "chunk_id": chunk["chunk_id"],
             "chunk_index": chunk["chunk_index"],
             "similarity": float(chunk["similarity"]),
+            **citation_snapshot(chunk),
         }
         for chunk in unique_ranked_chunks(chunks)
     ]
@@ -80,6 +83,7 @@ class AssistantGenerationService:
                 expected_language=expected_language,
                 allowed_source_ids=allowed_source_ids,
                 allow_bibliography=allow_bibliography,
+                available_sources=available_sources,
             )
         except LLMGenerationError as first_exc:
             logger.warning(
@@ -93,8 +97,16 @@ class AssistantGenerationService:
                     expected_language=expected_language,
                     allowed_source_ids=allowed_source_ids,
                     allow_bibliography=allow_bibliography,
+                    available_sources=available_sources,
                 )
             except LLMGenerationError as second_exc:
+                if isinstance(second_exc, ScientificGroundingError):
+                    answer = ("Не удалось подтвердить вывод по найденным фрагментам. Уточните вопрос или проверьте исходную статью."
+                              if expected_language == "ru" else
+                              "The retrieved evidence does not establish this conclusion. Please clarify the question or check the original paper.")
+                    return {"question": question, "answer": answer, "sources": [],
+                            "answer_blocks": [{"text": answer, "source_ids": []}],
+                            "answer_origin": "internal", "catalog": None}
                 activate = getattr(self.llm_service, "activate_fallback", None)
                 if activate and activate():
                     logger.warning("API answer failed validation; retrying with local reserve")
@@ -140,6 +152,7 @@ class AssistantGenerationService:
         expected_language: str,
         allowed_source_ids: set[str],
         allow_bibliography: bool,
+        available_sources: list[dict[str, Any]],
     ) -> list[dict[str, Any]]:
         raw_answer = await self.llm_service.generate_answer(
             prompt,
@@ -155,6 +168,7 @@ class AssistantGenerationService:
             expected_language=expected_language,
             allow_bibliography=allow_bibliography,
         )
+        validate_scientific_grounding(blocks, available_sources)
         return blocks
 
     @staticmethod

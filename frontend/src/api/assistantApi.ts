@@ -7,6 +7,10 @@ export interface AssistantSource {
   chunk_id: number;
   chunk_index: number;
   similarity: number;
+  page_number?: number | null;
+  source_file_id?: number | null;
+  source_file_hash?: string | null;
+  quote?: string | null;
 }
 
 export type AnswerOrigin = "internal" | "external" | "catalog";
@@ -69,7 +73,7 @@ export const assistantApi = {
     rootApiClient.get<ChatDetail>(`/assistant/chats/${chatId}`),
   createChat: () =>
     rootApiClient.post<ChatDetail>("/assistant/chats", {}),
-  sendMessage: (chatId: number, content: string, mode: AssistantMode = "auto") =>
+  sendMessage: (chatId: number, content: string, mode: AssistantMode = "publications") =>
     rootApiClient.post<ChatReply>(`/assistant/chats/${chatId}/messages`, {
       content,
       mode,

@@ -1,4 +1,5 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
+-r requirements-security.txt
 
 alembic==1.18.4
 asyncpg==0.31.0
