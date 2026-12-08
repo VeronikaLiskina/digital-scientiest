@@ -311,11 +311,6 @@ export function PublicationDetailsPage() {
             catch (err) { setError(err instanceof Error ? err.message : "Не удалось сохранить проверку"); }
           }}><option value="unreviewed">Не проверена</option><option value="needs_review">Нужна сверка с PDF</option><option value="verified">Сверена администратором с PDF</option></select>
           <p className="muted">Подтверждайте после сверки названия, авторов, года и DOI с оригиналом. Обработка PDF не означает проверку карточки.</p></dd>
-          <dt>Передача во внешний ИИ</dt>
-          <dd><label><input type="checkbox" checked={publication.external_sharing_allowed} onChange={async e => {
-            try { setPublication(await publicationsApi.updateReview(id, {external_sharing_allowed:e.target.checked})); setError(""); }
-            catch (err) { setError(err instanceof Error ? err.message : "Не удалось сохранить разрешение"); }
-          }} /> Разрешена для этой публикации после согласования</label><p className="muted">Общий серверный запрет имеет приоритет над этой отметкой.</p></dd>
 
           <dt>Темы</dt>
           <dd>

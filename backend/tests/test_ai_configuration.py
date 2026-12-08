@@ -29,10 +29,9 @@ def test_ciphertext_and_hot_configuration():
     assert get_ai_configuration().model == "model-two"
 
 
-def test_owner_denial_prevents_provider_construction_even_with_key(monkeypatch):
-    save_ai_configuration(AIConfiguration(api_key="secret", enabled=True, external_transmission_enabled=True))
-    with pytest.raises(ExternalTransferDenied):
-        create_llm_provider()
+def test_legacy_owner_and_personal_consent_flags_do_not_block_enabled_connection():
+    save_ai_configuration(AIConfiguration(api_key="secret", enabled=True, external_transmission_enabled=False))
+    assert create_llm_provider().model == AIConfiguration().model
 
 
 @pytest.mark.parametrize("url", ["https://127.0.0.1/v1", "https://localhost/v1", "http://api.groq.com/openai/v1", "https://api.groq.com.evil.test/openai/v1", "https://api.groq.com/openai/v1?redirect=x"])
@@ -41,15 +40,11 @@ def test_api_allowlist_rejects_internal_and_lookalike_urls(url):
         save_ai_configuration(AIConfiguration(base_url=url))
 
 
-def test_metadata_requires_separate_document_permission(monkeypatch):
-    monkeypatch.setattr(settings, "external_ai_allowed", True)
-    save_ai_configuration(AIConfiguration(api_key="secret", enabled=True, external_transmission_enabled=True, metadata_ai_enabled=True))
-    with pytest.raises(ExternalTransferDenied):
-        require_external_transfer(metadata=True)
-    with metadata_transfer_consent(True):
+def test_metadata_uses_enabled_connection_without_legacy_consents():
+    save_ai_configuration(AIConfiguration(api_key="secret", enabled=True))
+    assert require_external_transfer(metadata=True).api_key == "secret"
+    with metadata_transfer_consent(False):
         assert require_external_transfer(metadata=True).api_key == "secret"
-    with pytest.raises(ExternalTransferDenied):
-        require_external_transfer(metadata=True)
 
 
 async def test_existing_provider_checks_revocation_before_network(monkeypatch):
@@ -77,6 +72,7 @@ async def test_settings_api_never_returns_key_and_disable_clears_it(client):
     assert (await client.get('/api/ai-settings')).json()['key_configured'] is False
 
 
-async def test_settings_api_cannot_override_owner_denial(client):
-    assert (await client.patch("/api/ai-settings", json={"model":"test-model", "external_transmission_enabled":True})).status_code == 403
-    assert (await client.post("/api/ai-settings/test")).status_code == 403
+async def test_settings_api_accepts_connection_despite_legacy_owner_denial(client):
+    response = await client.patch("/api/ai-settings", json={"model":"test-model", "api_key":"secret", "enabled":True})
+    assert response.status_code == 200
+    assert response.json()["connection_ready"] is True

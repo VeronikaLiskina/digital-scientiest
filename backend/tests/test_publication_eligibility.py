@@ -46,7 +46,7 @@ async def test_old_assistant_quotes_are_omitted_from_general_prompt(client, monk
     assert "MORE_PRIVATE_QUOTE" not in prompts[0]
 
 
-@pytest.mark.parametrize("reason", ["missing", "outside", "not_shared", "detached"])
+@pytest.mark.parametrize("reason", ["missing", "outside", "detached"])
 async def test_unapproved_or_unavailable_publications_never_reach_a_model(client, monkeypatch, tmp_path, reason):
     monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
     path = tmp_path / "evidence.pdf"
@@ -68,8 +68,6 @@ async def test_unapproved_or_unavailable_publications_never_reach_a_model(client
         db.add(publication)
         await db.commit()
         assert await eligible_publication_ids(db) == []
-        if reason == "not_shared":
-            assert await eligible_publication_ids(db, external=False) == [publication.id]
 
     def forbidden(*args, **kwargs):
         pytest.fail("Rejected publication reached a model")
@@ -204,8 +202,24 @@ async def test_replacing_pdf_via_api_clears_approval_even_with_same_patch_reappr
     assert changed.json()["review_status"] == "needs_review"
     assert changed.json()["external_sharing_allowed"] is False
     async with TestingSessionLocal() as db:
-        assert await eligible_publication_ids(db) == []
+        assert await eligible_publication_ids(db) == [publication_id]
         assert await eligible_publication_ids(db, external=False) == [publication_id]
+
+
+async def test_legacy_publication_sharing_flag_does_not_exclude_available_pdf(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
+    path = tmp_path / "legacy.pdf"
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    writer.write(path)
+    async with TestingSessionLocal() as db:
+        source = SourceFile(file_name=path.name, file_path=str(path), file_type="application/pdf")
+        db.add(source)
+        await db.flush()
+        publication = Publication(title="Legacy article", source_file_id=source.id, external_sharing_allowed=False)
+        db.add(publication)
+        await db.commit()
+        assert await eligible_publication_ids(db) == [publication.id]
 
 
 @pytest.mark.parametrize('route', ['with-file', 'existing-upload'])

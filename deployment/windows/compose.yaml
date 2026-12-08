@@ -1,0 +1,67 @@
+name: digital-scientist-izk
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: digital_scientist
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run Install.ps1 first}
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres -d digital_scientist]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - database:/var/lib/postgresql/data
+  redis:
+    image: redis:7.4-alpine
+    pull_policy: never
+    restart: unless-stopped
+    command: [redis-server, --appendonly, 'yes']
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - redis:/data
+  backend:
+    image: digital-scientiest-backend:latest
+    pull_policy: never
+    restart: unless-stopped
+    env_file: .env
+    ports: ['127.0.0.1:8000:8000']
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    volumes:
+      - ./project/backend/uploads:/app/uploads
+      - ./project/backend/private_config:/app/private_config
+      - models:/root/.cache/huggingface
+      - ./tools:/transfer-tools:ro
+      - ./manifest.json:/transfer/manifest.json:ro
+  celery-worker:
+    image: digital-scientiest-backend:latest
+    pull_policy: never
+    restart: unless-stopped
+    env_file: .env
+    command: [celery, '-A', 'app.celery_app:celery_app', worker, '--loglevel=INFO', '--concurrency=1', '--prefetch-multiplier=1']
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    volumes:
+      - ./project/backend/uploads:/app/uploads
+      - ./project/backend/private_config:/app/private_config
+      - models:/root/.cache/huggingface
+  frontend:
+    image: digital-scientiest-frontend:latest
+    pull_policy: never
+    restart: unless-stopped
+    ports: ['127.0.0.1:5173:5173']
+    depends_on: [backend]
+volumes:
+  database:
+  redis:
+  models:

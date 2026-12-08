@@ -8,7 +8,7 @@ from app.security.passwords import hash_password
 pytestmark = [pytest.mark.asyncio, pytest.mark.real_auth]
 
 
-async def test_real_sessions_isolate_personal_settings_and_enforce_csrf(client):
+async def test_real_admin_sessions_share_project_settings_and_enforce_csrf(client):
     async with TestingSessionLocal() as db:
         db.add_all([User(username='alice', role='curator', password_hash=hash_password('test password')),
                     User(username='bob', role='curator', password_hash=hash_password('test password'))])
@@ -26,13 +26,15 @@ async def test_real_sessions_isolate_personal_settings_and_enforce_csrf(client):
     assert (await client.delete('/api/ai-settings')).status_code == 403
     bob = await login('bob')
     own = await client.get('/api/ai-settings?user_id=1', headers={'X-User-Id': '1'})
-    assert own.status_code == 200 and own.json()['key_configured'] is False
+    assert own.status_code == 200 and own.json()['key_configured'] is True
+    assert own.json()['model'] == 'alice-model'
+    assert 'alice-test-key' not in own.text
     invalid = await client.patch('/api/ai-settings', json={'user_id': 1, 'model': 'bob-model'}, headers=bob)
     assert invalid.status_code == 422
     assert (await client.patch('/api/ai-settings', json={'model': 'bob-model', 'api_key': 'bob-test-key'}, headers=bob)).status_code == 200
     assert (await client.delete('/api/ai-settings', headers=bob)).status_code == 200
     await login('alice')
-    assert (await client.get('/api/ai-settings')).json()['model'] == 'alice-model'
+    assert (await client.get('/api/ai-settings')).json()['key_configured'] is False
 
 
 async def test_researcher_cannot_access_any_ai_settings_endpoint(client, monkeypatch):

@@ -189,3 +189,36 @@ def test_reranker_does_not_score_an_empty_candidate_list():
 def test_reranker_rejects_invalid_normalized_threshold(min_score):
     with pytest.raises(ValueError, match="min_score"):
         RerankerService(min_score=min_score)
+
+
+def test_length_batches_reduce_padding_and_restore_original_score_order():
+    """Mixed passage lengths should not make short passages pay for long padding."""
+    from threading import BoundedSemaphore
+    from types import SimpleNamespace
+    import torch
+
+    lengths = {"one": 128, "two": 2, "three": 120, "four": 3}
+    logits = {"one": 1., "two": -1., "three": 2., "four": -2.}
+    processed_tokens = []
+
+    class Tokenizer:
+        def __call__(self, questions, passages, *, padding, truncation, max_length, return_tensors=None):
+            data = {"input_ids": [[logits[p]] * min(lengths[p], max_length) for p in passages]}
+            return self.pad(data, padding=True, return_tensors=return_tensors) if padding else data
+
+        def pad(self, data, *, padding, return_tensors):
+            size = max(len(ids) for ids in data["input_ids"])
+            return {"input_ids": torch.tensor([ids + [0.] * (size - len(ids)) for ids in data["input_ids"]])}
+
+    class Model:
+        def __call__(self, input_ids, **kwargs):
+            processed_tokens.append(input_ids.numel())
+            return SimpleNamespace(logits=input_ids[:, :1])
+
+    service = RerankerService.__new__(RerankerService)
+    service.model_name, service.batch_size, service.max_length = "test", 2, 128
+    service._torch, service.tokenizer, service.model = torch, Tokenizer(), Model()
+    service._rerank_slots = BoundedSemaphore(1)
+    result = service._score_uncached_pairs([("question", p) for p in lengths])
+    assert result == pytest.approx([.731059, .268941, .880797, .119203], abs=.000001)
+    assert sum(processed_tokens) == 262

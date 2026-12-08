@@ -107,7 +107,7 @@ async def test_download_and_extraction_reject_outside_path(client, tmp_path, mon
 @pytest.mark.parametrize("route", ["preview", "stored", "batch"])
 @pytest.mark.parametrize("allow", [False, True])
 @pytest.mark.asyncio
-async def test_metadata_transfer_requires_explicit_request_consent(client, tmp_path, monkeypatch, route, allow):
+async def test_metadata_transfer_ignores_legacy_request_consent(client, tmp_path, monkeypatch, route, allow):
     from app.api import source_files, publication_imports
     from app.services import ai_configuration
     from app.services.ai_configuration import AIConfiguration, ExternalTransferDenied, require_external_transfer
@@ -116,7 +116,7 @@ async def test_metadata_transfer_requires_explicit_request_consent(client, tmp_p
     monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
     monkeypatch.setattr(settings, "external_ai_allowed", True)
     monkeypatch.setattr(ai_configuration, "get_ai_configuration", lambda: AIConfiguration(
-        enabled=True, external_transmission_enabled=True, metadata_ai_enabled=True,
+        enabled=True, api_key='test-key', external_transmission_enabled=False, metadata_ai_enabled=False,
     ))
     outcomes = []
 
@@ -142,6 +142,5 @@ async def test_metadata_transfer_requires_explicit_request_consent(client, tmp_p
     else:
         response = await client.post("/api/publication-imports", files={"files": files["file"]}, data=consent)
     assert response.status_code in {200, 201}
-    assert outcomes == [allow]
-    with pytest.raises(ExternalTransferDenied):
-        require_external_transfer(metadata=True)
+    assert outcomes == [True]
+    assert require_external_transfer(metadata=True).enabled

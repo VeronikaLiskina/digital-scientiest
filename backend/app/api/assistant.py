@@ -92,7 +92,7 @@ def _assistant_http_error(exc: LocalLLMError) -> HTTPException:
     if isinstance(exc, ExternalTransferDenied):
         status_code = status.HTTP_403_FORBIDDEN
         detail = {"code": "external_transmission_disabled", "title": "Внешний ИИ отключён",
-                  "message": "Внешняя передача данных запрещена. Используйте каталог и локальный поиск.", "retryable": False}
+                  "message": "Подключение ИИ отключено или изменилось. Проверьте настройки ИИ и повторите запрос.", "retryable": False}
     elif isinstance(exc, LLMFallbackError):
         status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         detail = {
@@ -310,9 +310,9 @@ async def _answer_question(
         record_stage("outcome", reason="document_unavailable" if source_scope else "no_eligible_documents")
         answer = (await unavailable_document_answer(db, source_scope, language=detect_question_language(question))
                   if source_scope else
-                  ("В базе нет доступных для внешнего ИИ материалов. Проверьте связанные PDF и разрешения передачи."
+                  ("В базе нет доступных для анализа материалов. Проверьте, что PDF прикреплены и доступны системе."
                    if detect_question_language(question) == "ru" else
-                   "No archive materials are currently available to external AI. Check linked PDFs and sharing permissions."))
+                   "No archive materials are currently available for analysis. Check that the linked PDFs are attached and accessible."))
         return {"question": question, "answer": answer, "sources": [],
                 "answer_blocks": single_answer_block(answer), "answer_origin": "internal", "catalog": None}
 
@@ -320,8 +320,8 @@ async def _answer_question(
     if not external_transfer_allowed():
         raise HTTPException(status_code=403, detail={
             "code": "external_transmission_disabled",
-            "title": "Передача во внешний API отключена",
-            "message": "Внешний API отключён. Каталог и локальный поиск доступны.",
+            "title": "Подключение ИИ отключено",
+            "message": "Включите подключение в настройках ИИ. Каталог и локальный поиск доступны.",
             "retryable": False,
         })
 

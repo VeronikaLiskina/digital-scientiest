@@ -33,6 +33,7 @@ const author = { id: 11, full_name: "Иван Петров", organization: null 
 const admin = account(1, "Administrator", "curator"), staff = account(2, "Scientist");
 const users = [admin, staff], claims = [], checks = [], exceptions = [], mutations = [];
 let user = admin, publications = [], ws, acceptDialog = true, failRefresh = false;
+let loginChoices = [admin, staff], loginFailure = false, passwordless = true;
 const pub = id => ({ id, title: `Работа ${id}`, year: 2025, publication_type: "article", doi: null,
   language: "ru", status: "processed", source_file_id: null, review_status: "verified", external_sharing_allowed: false,
   authors: [author, { id: 12, full_name: "Анна Иванова" }], topics: [], keywords: [] });
@@ -75,7 +76,7 @@ try {
       if (url.port !== "8000" || !["localhost", "127.0.0.1"].includes(url.hostname)) { await send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" }); return; }
       if (method === "OPTIONS") { await fulfill(requestId, 204, null); return; }
       const data = request.postData ? JSON.parse(request.postData) : null;
-      if (method !== "GET") {
+      if (method !== "GET" && path !== "/api/auth/local-login") {
         assert.equal(request.headers["X-CSRF-Token"] || request.headers["x-csrf-token"], "fixture-csrf");
         mutations.push({ method, path, data });
       }
@@ -83,7 +84,16 @@ try {
         await fulfill(requestId, 503, { detail: "Fixture refresh failure" }); return;
       }
       let value, status = 200;
-      if (path === "/api/auth/me") value = { user, csrf_token: "fixture-csrf" };
+      if (path === "/api/auth/me") { value = user ? { user, csrf_token: "fixture-csrf" } : { detail: "Authentication required" }; status = user ? 200 : 401; }
+      else if (path === "/api/auth/options") value = { local_login_available: passwordless && loginChoices.length > 0,
+        display_name: null, accounts: passwordless ? loginChoices.map(({ id, username, full_name, role }) => ({ id, username, full_name, role })) : [] };
+      else if (path === "/api/auth/local-login") {
+        assert.deepEqual(Object.keys(data), ["user_id"]);
+        mutations.push({ method, path, data });
+        if (loginFailure) { value = { detail: "Temporary connection failure" }; status = 503; }
+        else { user = loginChoices.find(u => u.id === data.user_id); assert.ok(user); value = { user, csrf_token: "fixture-csrf" }; }
+      }
+      else if (path === "/api/auth/logout") { user = null; status = 204; value = null; }
       else if (path === "/api/profile" && method === "GET") value = user;
       else if (path === "/api/authors") value = [author].filter(a => a.full_name.toLowerCase().includes((url.searchParams.get("search") || "").toLowerCase()));
       else if (path === "/api/users" && method === "GET") value = users;
@@ -234,6 +244,38 @@ try {
   await until("document.querySelectorAll('tbody tr').length===4");
   const screenshot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
   await writeFile(resolve(output, "users.png"), Buffer.from(screenshot.data, "base64"));
+
+  // Use fresh identities: earlier account-management scenarios change staff.role.
+  const loginAdmin = account(101, "LoginAdmin", "curator"), loginStaff = account(102, "LoginScientist");
+  loginChoices = [loginAdmin, loginStaff]; user = null;
+  await navigate("/login"); await until("!!document.querySelector('select[name=account]')");
+  assert.equal(await evaluate("document.querySelector('button[type=submit]').disabled"), true);
+  assert.equal(await evaluate("document.querySelector('details').open"), false);
+  await select("select[name=account]", "102"); await click("Войти без пароля");
+  await until("location.pathname==='/' && document.body.innerText.includes('LoginScientist')");
+  assert.equal(mutations.at(-1).data.user_id, 102);
+  checks.push("passwordless selector requires an explicit profile and signs in as the chosen scientist");
+  await evaluate("document.querySelector('.profile-button').click()"); await click("Выйти");
+  await until("location.pathname==='/login' && !!document.querySelector('select[name=account]')");
+  checks.push("passwordless login can log out and return to account selection");
+  await select("select[name=account]", "101"); await click("Войти без пароля");
+  await until("location.pathname==='/' && document.body.innerText.includes('LoginAdmin')");
+  await evaluate("document.querySelector('.profile-button').click()");
+  assert.ok(await evaluate("!!document.querySelector('a[href=\"/admin\"]')"));
+  checks.push("selected administrator keeps the administrative workspace");
+
+  user = null; loginChoices = [loginStaff]; loginFailure = true;
+  await navigate("/login"); await until("document.querySelector('select[name=account]')?.value==='102'");
+  await click("Войти без пароля"); await until("!!document.querySelector('[role=alert]')");
+  assert.equal(await evaluate("document.querySelector('button[type=submit]').disabled"), false);
+  assert.equal(await evaluate("document.querySelector('select[name=account]').value"), "102");
+  checks.push("a single account is preselected and a failed login can be retried without losing it");
+  loginFailure = false; passwordless = false;
+  await navigate("/login"); await until("!!document.querySelector('input[name=password]')");
+  assert.equal(await evaluate("!!document.querySelector('select[name=account]')"), false);
+  assert.equal(await evaluate("document.querySelector('details').open"), true);
+  checks.push("disabled passwordless mode falls back to the existing password form");
+
   assert.deepEqual(exceptions, []);
   const result = { passed: true, checks, mutations: mutations.length, production_mutations: 0 };
   await writeFile(resolve(output, "result.json"), JSON.stringify(result, null, 2));

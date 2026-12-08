@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     max_upload_bytes: int = Field(default=50 * 1024 * 1024, gt=0)
     llm_encryption_key: SecretStr = SecretStr("")
     ai_config_path: str = "private_config/ai-settings.json"
-    external_ai_allowed: bool = False
+    external_ai_allowed: bool = False  # Deprecated compatibility option; ignored.
 
     embedding_model_name: str = E5_MODEL_NAME
     embedding_batch_size: int = 16
@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     reranker_max_length: int = 768
     reranker_min_score: float = 0.5
     reranker_top_k: int = 6
-    reranker_cpu_threads: int = 2
+    reranker_cpu_threads: int = 4
     reranker_max_concurrent_jobs: int = 1
     celery_broker_url: str = "redis://redis:6379/0"
     pdf_processing_max_retries: int = 3

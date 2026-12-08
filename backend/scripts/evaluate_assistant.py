@@ -59,10 +59,8 @@ class AssistantClient:
 
 def require_generation_permission(client: AssistantClient) -> None:
     config = client.request('GET', '/api/ai-settings')
-    if not isinstance(config, dict) or not all(config.get(key) is True for key in (
-        'server_external_permission', 'enabled', 'external_transmission_enabled',
-    )):
-        raise PermissionError('External generation is disabled by server policy')
+    if not isinstance(config, dict) or config.get('enabled') is not True:
+        raise PermissionError('The project AI connection is disabled')
 
 
 def check_response(case: dict, response: dict) -> list[str]:

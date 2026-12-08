@@ -5,15 +5,13 @@ export interface AISettings {
   base_url: string;
   model: string;
   enabled: boolean;
-  external_transmission_enabled: boolean;
-  metadata_ai_enabled: boolean;
   key_configured: boolean;
-  server_external_permission: boolean;
+  scope: "project";
   allowed_api_urls: string[];
   configured: boolean;
   connection_ready: boolean;
 }
-export type AISettingsInput = Pick<AISettings, "provider" | "base_url" | "model" | "enabled" | "external_transmission_enabled" | "metadata_ai_enabled"> & { api_key?: string };
+export type AISettingsInput = Pick<AISettings, "provider" | "base_url" | "model" | "enabled"> & { api_key?: string };
 export const aiSettingsApi = {
   get: () => apiClient.get<AISettings>("/ai-settings"),
   save: (data: AISettingsInput) => apiClient.patch<AISettings>("/ai-settings", data),

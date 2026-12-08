@@ -270,7 +270,7 @@ async def create_publication_import_batch(
     allow_external_metadata: bool = Form(default=False),
     db: AsyncSession = Depends(get_db),
 ):
-    """Import locally by default; the optional consent flag covers this batch only."""
+    """Import PDFs; accept the obsolete metadata-consent flag for compatibility."""
     if not files:
         raise HTTPException(status_code=400, detail="Выберите PDF-файлы")
 

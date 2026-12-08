@@ -7,6 +7,10 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
 
+class LocalLoginRequest(BaseModel):
+    user_id: int | None = Field(default=None, gt=0)
+
+
 class UserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int

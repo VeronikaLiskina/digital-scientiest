@@ -333,3 +333,39 @@ async def test_foreign_language_evidence_is_verified_even_with_two_initial_match
     result = await service.retrieve(question="Каков возраст Мурунского массива?", source_language="ru", limit=5, min_similarity=.55)
     assert len(translations) == 1
     assert result[0]["chunk_id"] == 1
+
+
+async def test_irrelevant_foreign_language_tail_does_not_translate_strong_retrieval():
+    """Foreign noise must not add another API/search round or replace the scoring query."""
+    question = "What is the crystallization age of the Kuvibas hematite deposit?"
+    chunks = [
+        {"chunk_id": 1, "publication_id": 58, "publication_title": "Kuvibas hematite deposit",
+         "similarity": .94, "text": "The Kuvibas hematite deposit has a crystallization age of 357.1 Ma."},
+        {"chunk_id": 2, "publication_id": 58, "publication_title": "Kuvibas hematite deposit",
+         "similarity": .92, "text": "The crystallization age of the Kuvibas hematite deposit was measured using Sm-Nd dating."},
+        {"chunk_id": 3, "publication_id": 9, "publication_title": "Песчаники",
+         "similarity": .60, "text": "Песчаники содержат кварц и полевые шпаты."},
+    ]
+    searches, translations = [], []
+
+    class Repository:
+        async def search_chunks(self, **kwargs):
+            searches.append(kwargs["query_text"])
+            return chunks
+
+    class Reranker:
+        def rerank(self, query, candidates, *, limit):
+            assert query == question
+            return [{**c, "reranker_score": .95} for c in candidates]
+
+    async def translate(query, *, source_language):
+        translations.append(query)
+        return "Каков возраст кристаллизации Куйбасского месторождения гематита?"
+
+    service = AssistantRetrievalService(repository=Repository(),
+        embedding_service=SimpleNamespace(model_name="test", embed_query=lambda _: [.1]),
+        reranker_factory=Reranker, query_translator=translate)
+    result = await service.retrieve(question=question, source_language="en", limit=5, min_similarity=.55)
+    assert [row["chunk_id"] for row in result] == [1, 2]
+    assert searches == [question]
+    assert translations == []

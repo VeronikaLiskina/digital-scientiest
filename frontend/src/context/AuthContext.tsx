@@ -8,7 +8,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
-  localLogin: () => Promise<void>;
+  localLogin: (userId?: number) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -51,8 +51,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCsrfToken(null);
     setUser(null);
   }, []);
-  const localLogin = useCallback(async () => {
-    const result = await authApi.localLogin();
+  const localLogin = useCallback(async (userId?: number) => {
+    const result = await authApi.localLogin(userId);
     setCsrfToken(result.csrf_token);
     setUser(result.user);
   }, []);

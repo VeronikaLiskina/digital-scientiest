@@ -1,7 +1,7 @@
-"""Encrypted runtime configuration isolated by authenticated account.
+"""Encrypted project AI connection with compatible account overrides.
 
-No archive content or credentials are sent merely by loading configuration.
-The server-side external_ai_allowed switch is an independent approval gate.
+Loading configuration does not send archive content or credentials.
+Legacy consent flags remain readable but do not restrict an enabled connection.
 """
 from __future__ import annotations
 
@@ -27,7 +27,6 @@ ALLOWED_API_URLS = (
     "https://api.openai.com/v1",
     "https://openrouter.ai/api/v1",
 )
-_metadata_consent = ContextVar("explicit_metadata_consent", default=False)
 _account_id: ContextVar[int | None] = ContextVar("ai_account_id", default=None)
 
 
@@ -42,8 +41,8 @@ class AIConfiguration:
     model: str = "openai/gpt-oss-120b"
     api_key: str = field(default="", repr=False)
     enabled: bool = False
-    external_transmission_enabled: bool = False
-    metadata_ai_enabled: bool = False
+    external_transmission_enabled: bool = False  # Legacy, ignored.
+    metadata_ai_enabled: bool = False  # Legacy, ignored.
 
 
 def validate_api_url(url: str) -> str:
@@ -79,7 +78,6 @@ def _cipher() -> Fernet:
 def _config_path() -> Path:
     owner = _account_id.get()
     base = Path(settings.ai_config_path)
-    # Legacy shared settings remain available only to non-web diagnostics.
     return base if owner is None else base.parent / 'accounts' / f'{owner}.json'
 
 
@@ -96,9 +94,9 @@ def ai_account_scope(user_id: int):
 
 def get_ai_configuration() -> AIConfiguration:
     path = _config_path()
+    if not path.exists() and _account_id.get() is not None:
+        path = Path(settings.ai_config_path)
     if not path.exists():
-        if _account_id.get() is not None:
-            return AIConfiguration()  # Never inherit shared or environment keys.
         provider = settings.llm_provider
         return AIConfiguration(
             provider=provider,
@@ -150,9 +148,30 @@ def delete_ai_configuration() -> None:
     _config_path().unlink(missing_ok=True)
 
 
+def get_project_ai_configuration() -> AIConfiguration:
+    """The administration UI always edits the connection shared by the project."""
+    token = _account_id.set(None)
+    try:
+        return get_ai_configuration()
+    finally:
+        _account_id.reset(token)
+
+
+def save_project_ai_configuration(config: AIConfiguration) -> None:
+    """Save centrally and retire the editing administrator's legacy override."""
+    personal_path = _config_path() if _account_id.get() is not None else None
+    token = _account_id.set(None)
+    try:
+        save_ai_configuration(config)
+    finally:
+        _account_id.reset(token)
+    if personal_path is not None:
+        personal_path.unlink(missing_ok=True)
+
+
 def external_transfer_allowed() -> bool:
     config = get_ai_configuration()
-    return settings.external_ai_allowed and config.enabled and config.external_transmission_enabled
+    return config.enabled
 
 
 def connection_cache_identity() -> tuple[str, ...]:
@@ -163,11 +182,9 @@ def connection_cache_identity() -> tuple[str, ...]:
 
 def require_external_transfer(*, metadata: bool = False) -> AIConfiguration:
     config = get_ai_configuration()
-    if not (settings.external_ai_allowed and config.enabled and config.external_transmission_enabled):
-        raise ExternalTransferDenied("Внешняя передача данных отключена. Доступны каталог и локальный поиск.")
-    if metadata and not (config.metadata_ai_enabled and _metadata_consent.get()):
-        raise ExternalTransferDenied("Для анализа метаданных нет отдельного разрешения на передачу этого PDF")
-    validate_api_url(config.base_url)
+    if not config.enabled:
+        raise ExternalTransferDenied("Подключение ИИ отключено. Включите API в настройках ИИ.")
+    validate_configuration(config)
     return config
 
 
@@ -181,8 +198,5 @@ def send_guard(config: AIConfiguration, *, metadata: bool = False):
 
 @contextmanager
 def metadata_transfer_consent(allowed: bool):
-    token = _metadata_consent.set(allowed)
-    try:
-        yield
-    finally:
-        _metadata_consent.reset(token)
+    """Compatibility context for older callers; per-PDF consent is no longer needed."""
+    yield

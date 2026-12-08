@@ -20,7 +20,8 @@ import sys
 from uuid import uuid4
 
 import httpx
-from sqlalchemy import delete, func, or_, select
+from fastapi import HTTPException
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -29,6 +30,7 @@ from app.models import Chat, ChatMessage, Publication, SourceFile, User, UserSes
 from app.security.config import auth_settings
 from app.security.dependencies import token_digest
 from app.security.passwords import hash_password
+from app.services.pdf_file_access import resolve_managed_pdf_path
 
 
 class SmokeFailure(Exception):
@@ -130,9 +132,19 @@ async def run(base_url: str, origin: str, report_path: Path) -> dict:
             async with session_factory() as db:
                 publication_count = await db.scalar(select(func.count(Publication.id)))
                 source_hashes = dict((await db.execute(select(SourceFile.id, SourceFile.file_hash))).all())
-                unapproved = (await db.execute(select(Publication.id, Publication.title).where(or_(
-                    Publication.review_status != "verified", Publication.external_sharing_allowed.is_(False),
-                )).order_by(Publication.id).limit(1))).first()
+                document_rows = (await db.execute(select(Publication.id, Publication.title, SourceFile.file_path)
+                    .outerjoin(SourceFile, SourceFile.id == Publication.source_file_id)
+                    .order_by(Publication.id))).all()
+                unavailable = None
+                for document in document_rows:
+                    try:
+                        if document.file_path:
+                            resolve_managed_pdf_path(document.file_path)
+                            continue
+                    except HTTPException:
+                        pass
+                    unavailable = document
+                    break
 
             response = await curator.post("/assistant/ask", json={"question": "Сколько публикаций загружено?", "mode": "publications"})
             required_status("catalogue_count_request", response, 200)
@@ -149,16 +161,17 @@ async def run(base_url: str, origin: str, report_path: Path) -> dict:
                   and response.json()["answer_origin"] == "catalog" and response.json()["sources"] == [],
                   database_count=publication_count, returned_total=catalog.get("total"))
 
-            if unapproved is None:
-                raise SmokeFailure("no existing unapproved publication is available for the strict check")
-            response = await curator.post("/assistant/ask", json={
-                "question": f"Каковы экспериментальные результаты и выводы статьи «{unapproved.title}»?",
-                "mode": "publications",
-            })
-            required_status("strict_unapproved_request", response, 200)
-            strict = response.json()
-            check("strict_unapproved_has_no_sources", strict["sources"] == [] and strict["answer_origin"] == "internal"
-                  and strict.get("catalog") is None, publication_id=unapproved.id, source_count=len(strict["sources"]))
+            if unavailable is None:
+                check("missing_document_has_no_sources", True, skipped="all_existing_pdfs_available")
+            else:
+                response = await curator.post("/assistant/ask", json={
+                    "question": f"Каковы экспериментальные результаты и выводы статьи «{unavailable.title}»?",
+                    "mode": "publications",
+                })
+                required_status("missing_document_request", response, 200)
+                strict = response.json()
+                check("missing_document_has_no_sources", strict["sources"] == [] and strict["answer_origin"] == "internal"
+                      and strict.get("catalog") is None, publication_id=unavailable.id, source_count=len(strict["sources"]))
 
             response = await curator.get("/api/source-files")
             required_status("source_file_metadata_read", response, 200)

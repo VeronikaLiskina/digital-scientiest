@@ -43,11 +43,14 @@ def test_local_login_refuses_nonlocal_urls(url):
 
 
 @pytest.mark.parametrize('denied', ['server_external_permission', 'enabled', 'external_transmission_enabled'])
-def test_generation_requires_all_server_permissions(denied):
+def test_generation_uses_connection_enabled_flag_and_ignores_legacy_permissions(denied):
     class Client:
         def request(self, method, path):
             assert (method, path) == ('GET', '/api/ai-settings')
             flags = {'server_external_permission': True, 'enabled': True, 'external_transmission_enabled': True}
             flags[denied] = False
             return flags
-    with pytest.raises(PermissionError): require_generation_permission(Client())
+    if denied == 'enabled':
+        with pytest.raises(PermissionError): require_generation_permission(Client())
+    else:
+        require_generation_permission(Client())

@@ -93,12 +93,12 @@ async def inspect(check_api: bool) -> dict:
     try:
         config = get_ai_configuration()
         report["provider"], report["model"] = config.provider, config.model
-        permitted = settings.external_ai_allowed and config.enabled and config.external_transmission_enabled
+        permitted = config.enabled
         report["api"] = {"checked": False, "check_requested": check_api,
                          "configured": bool(config.api_key and config.model),
-                         "status": "enabled" if permitted else "external_transmission_disabled"}
+                         "status": "enabled" if permitted else "api_disabled"}
         if not permitted:
-            report["issues"].append("external_transmission_disabled")
+            report["issues"].append("api_disabled")
         else:
             provider = create_http_llm_provider(timeout_seconds=30)
             if check_api:
@@ -108,8 +108,8 @@ async def inspect(check_api: bool) -> dict:
                 report["api"]["reachable"] = True
     except (LocalLLMError, OSError, ValueError) as exc:
         report["api"] = {"checked": api_checked, "check_requested": check_api, "error_type": type(exc).__name__,
-                         "status": "external_transmission_disabled" if not settings.external_ai_allowed else "configuration_or_api_error"}
-        report["issues"].append("external_transmission_disabled" if not settings.external_ai_allowed else "api_unavailable" if check_api else "api_not_configured")
+                         "status": "configuration_or_api_error"}
+        report["issues"].append("api_unavailable" if check_api else "api_not_configured")
     from app.celery_app import celery_app
     try:
         workers = await asyncio.to_thread(celery_app.control.ping, timeout=3)

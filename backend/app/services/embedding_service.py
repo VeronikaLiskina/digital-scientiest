@@ -30,7 +30,12 @@ class EmbeddingService:
         # PyTorch otherwise tends to occupy every available CPU core. A small,
         # explicit limit keeps PDF automation from making the whole app sluggish.
         torch.set_num_threads(max(1, cpu_threads))
-        self.model = SentenceTransformer(model_name)
+        try:
+            self.model = SentenceTransformer(model_name, local_files_only=True)
+        except OSError:
+            # Existing model snapshots must work without Hub availability.
+            # A fresh installation can still populate the cache normally.
+            self.model = SentenceTransformer(model_name)
 
     @staticmethod
     def _prefix_once(text: str, prefix: str) -> str:

@@ -5,6 +5,7 @@ from collections import OrderedDict
 from threading import BoundedSemaphore, Lock
 from typing import Any
 
+from app.services.assistant_diagnostics import record_stage
 from app.services.scientific_query_expansion import (
     build_geochronology_reranker_query,
     contains_geochronology_method_evidence,
@@ -33,7 +34,7 @@ class RerankerService:
         max_length: int = 1024,
         min_score: float = 0.5,
         top_k: int = 8,
-        cpu_threads: int = 2,
+        cpu_threads: int = 4,
         max_concurrent_jobs: int = 1,
     ) -> None:
         if not 0.0 <= min_score <= 1.0:
@@ -55,8 +56,14 @@ class RerankerService:
 
             self._torch = torch
             torch.set_num_threads(max(1, cpu_threads))
-            self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-            self.model = AutoModelForSequenceClassification.from_pretrained(model_name)
+            try:
+                self.tokenizer = AutoTokenizer.from_pretrained(model_name, local_files_only=True)
+            except OSError:
+                self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+            try:
+                self.model = AutoModelForSequenceClassification.from_pretrained(model_name, local_files_only=True)
+            except OSError:
+                self.model = AutoModelForSequenceClassification.from_pretrained(model_name)
             self.model.eval()
         except Exception as exc:
             raise RerankerError(
@@ -89,25 +96,47 @@ class RerankerService:
         if not pairs:
             return []
 
-        scores: list[float] = []
+        scores: list[float] = [0.0] * len(pairs)
 
         try:
             with self._rerank_slots, self._torch.inference_mode():
-                for start in range(0, len(pairs), self.batch_size):
-                    batch = pairs[start : start + self.batch_size]
-                    questions = [question for question, _passage in batch]
-                    passages = [passage for _question, passage in batch]
-                    inputs = self.tokenizer(
-                        questions,
-                        passages,
+                # Tokenize each complete pair once, retaining the existing
+                # truncation limit. Similar lengths share a batch so short
+                # passages do not pay for unrelated long padding. Restore the
+                # original order before ranking and caching the scores.
+                encoded = self.tokenizer(
+                    [question for question, _passage in pairs],
+                    [passage for _question, passage in pairs],
+                    padding=False,
+                    truncation=True,
+                    max_length=self.max_length,
+                )
+                order = sorted(range(len(pairs)), key=lambda index: len(encoded["input_ids"][index]))
+                lengths = [len(encoded["input_ids"][index]) for index in order]
+                record_stage(
+                    "reranker_inference",
+                    cpu_threads=self._torch.get_num_threads(),
+                    input_count=len(pairs),
+                    batch_size=self.batch_size,
+                    input_tokens=sum(lengths),
+                    padded_tokens=sum(
+                        max(lengths[start : start + self.batch_size]) * len(lengths[start : start + self.batch_size])
+                        for start in range(0, len(lengths), self.batch_size)
+                    ),
+                )
+                for start in range(0, len(order), self.batch_size):
+                    indices = order[start : start + self.batch_size]
+                    inputs = self.tokenizer.pad(
+                        {key: [values[index] for index in indices] for key, values in encoded.items()},
                         padding=True,
-                        truncation=True,
-                        max_length=self.max_length,
                         return_tensors="pt",
                     )
                     logits = self.model(**inputs, return_dict=True).logits
                     batch_scores = self._torch.sigmoid(logits.reshape(-1).float())
-                    scores.extend(float(score) for score in batch_scores.tolist())
+                    if len(batch_scores) != len(indices):
+                        raise RerankerError("Reranker returned an incomplete batch")
+                    for index, score in zip(indices, batch_scores.tolist()):
+                        scores[index] = float(score)
         except Exception as exc:
             raise RerankerError(
                 f"Reranker {self.model_name!r} failed to score candidates"

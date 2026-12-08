@@ -36,8 +36,8 @@ export function AiSettingsPage() {
     (saved.provider !== config.provider || saved.base_url.replace(/\/+$/, "") !== config.base_url.replace(/\/+$/, "")));
 
   function payload(): AISettingsInput {
-    const { provider, base_url, model, enabled, external_transmission_enabled, metadata_ai_enabled } = config!;
-    return { provider, base_url, model, enabled, external_transmission_enabled, metadata_ai_enabled,
+    const { provider, base_url, model, enabled } = config!;
+    return { provider, base_url, model, enabled,
       ...(key.trim() ? { api_key: key.trim() } : {}) };
   }
 
@@ -55,7 +55,7 @@ export function AiSettingsPage() {
         loadConfig(data);
         setMessage(data.connection_ready
           ? "Сохранено. Следующий ответ ассистента будет сформирован выбранной моделью."
-          : "Подключение сохранено. Для генерации ответов должны быть включены API и разрешение передачи данных.");
+          : "Подключение сохранено. Включите API для генерации ответов.");
       }
     } catch (e) {
       setError(true);
@@ -64,7 +64,7 @@ export function AiSettingsPage() {
   }
 
   return <section className="dictionary-page ai-settings-page">
-    <PageHeader title="Настройки ИИ" description="Ваше подключение языковой модели. Настройки других сотрудников не изменятся."
+    <PageHeader title="Настройки ИИ" description="Общее подключение языковой модели для проекта. Новые сотрудники используют его автоматически."
       actions={<Link className="button button_secondary" to="/assistant">К ассистенту</Link>} />
     {message && <p className={`ai-settings-message${error ? " ai-settings-message_error" : ""}`} role={error ? "alert" : "status"}>{message}</p>}
     {!config && !message && <p role="status">Загрузка настроек…</p>}
@@ -73,7 +73,6 @@ export function AiSettingsPage() {
         <div><h2>Подключение языковой модели</h2><p>Поменяйте модель и сохраните настройки — перезапуск не нужен.</p></div>
         <span className="ai-settings-form__badge">{saved?.configured ? "Подключение сохранено" : "API не подключён"}</span>
       </div>
-      {!config.server_external_permission && <p className="ai-settings-form__notice">Внешняя передача сейчас запрещена владельцем сервера. Вы можете сохранить подключение; проверка API и генерация станут доступны после снятия запрета.</p>}
       <fieldset disabled={busy} className="ai-settings-form__fields">
         <div className="ai-settings-form__grid">
           <label>Поставщик API<select value={config.provider} onChange={e => {
@@ -92,10 +91,8 @@ export function AiSettingsPage() {
             <small>{endpointChanged ? "Для нового поставщика или адреса нужен новый ключ." : "Ключ шифруется на сервере и не возвращается в браузер."}</small></label>
         </div>
         <label className="ai-settings-form__toggle"><input type="checkbox" checked={config.enabled} onChange={e => setConfig({ ...config, enabled: e.target.checked })} /> Включить подключение для ассистента</label>
-        <label className="ai-settings-form__toggle"><input type="checkbox" disabled={!config.server_external_permission} checked={config.external_transmission_enabled} onChange={e => setConfig({ ...config, external_transmission_enabled: e.target.checked })} /> Разрешить передачу моих вопросов и допущенных к передаче фрагментов публикаций</label>
-        <label className="ai-settings-form__toggle"><input type="checkbox" disabled={!config.server_external_permission} checked={config.metadata_ai_enabled} onChange={e => setConfig({ ...config, metadata_ai_enabled: e.target.checked })} /> Использовать эту модель для метаданных при отдельном согласии на конкретный PDF</label>
         <div className="form-actions">
-          <button type="button" className="button button_secondary" disabled={!config.server_external_permission} onClick={e => {
+          <button type="button" className="button button_secondary" onClick={e => {
             if (e.currentTarget.form?.reportValidity()) void run("test");
           }}>Проверить подключение</button>
           <button className="button">{busy ? "Выполняется…" : "Сохранить"}</button>

@@ -15,10 +15,12 @@ export interface AuthResult {
   csrf_token: string;
 }
 
+export type LoginAccount = Pick<AuthUser, "id" | "username" | "full_name" | "role">;
+
 export const authApi = {
   me: () => apiClient.get<AuthResult>("/auth/me"),
-  options: () => apiClient.get<{ local_login_available: boolean; display_name: string | null }>("/auth/options"),
-  localLogin: () => apiClient.post<AuthResult>("/auth/local-login", {}),
+  options: () => apiClient.get<{ local_login_available: boolean; display_name: string | null; accounts: LoginAccount[] }>("/auth/options"),
+  localLogin: (userId?: number) => apiClient.post<AuthResult>("/auth/local-login", userId === undefined ? {} : { user_id: userId }),
   login: (username: string, password: string) =>
     apiClient.post<AuthResult>("/auth/login", { username, password }),
   logout: () => apiClient.post<void>("/auth/logout", {}),

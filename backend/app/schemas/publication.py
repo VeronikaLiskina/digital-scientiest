@@ -20,7 +20,7 @@ class PublicationBase(BaseModel):
 
 class PublicationCreate(PublicationBase):
     # Library articles are usable without a separate per-card approval step.
-    # External calls still require the account's enabled API and consent.
+    # External calls require an enabled, configured API connection.
     external_sharing_allowed: bool = True
     import_item_id: int | None = None
 

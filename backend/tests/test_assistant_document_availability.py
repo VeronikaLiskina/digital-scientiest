@@ -8,7 +8,7 @@ from conftest import TestingSessionLocal
 from tests.pilot_archive_fixtures import approve_synthetic_publications
 
 
-@pytest.mark.parametrize("reason", ["detached", "missing", "not_shared"])
+@pytest.mark.parametrize("reason", ["detached", "missing"])
 async def test_known_unavailable_document_explains_reason_without_models(client, monkeypatch, tmp_path, reason):
     async with TestingSessionLocal() as db:
         pub = Publication(title="История рифта")

@@ -109,7 +109,7 @@ class AssistantRetrievalService:
         reranker_question = question
         translation_attempted = self._needs_bilingual_fallback(relevant_candidates) or any(
             is_cross_language_pair(question, str(chunk.get("text") or ""))
-            for chunk in original_candidates
+            for chunk in relevant_candidates
         )
         if translation_attempted:
             translated_query = await self._translate_query(
