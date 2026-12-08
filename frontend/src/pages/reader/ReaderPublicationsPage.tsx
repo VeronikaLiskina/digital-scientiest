@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Link } from "react-router-dom";
 
 import { authorsApi } from "../../api/authorsApi";
 import { keywordsApi } from "../../api/keywordsApi";
@@ -11,7 +10,7 @@ import {
 import { topicsApi } from "../../api/topicsApi";
 import { ListTitle } from "../../components/common/ListTitle";
 import type { Author, Keyword, Publication, Topic } from "../../types/entities";
-import { getPublicationTypeLabel } from "../../utils/publicationTypes";
+import { PublicationCard } from "../../components/common/PublicationCard";
 
 const emptyFilters: PublicationsFilters = {
   title: "",
@@ -191,35 +190,7 @@ export function ReaderPublicationsPage() {
         <ListTitle count={publications.length} />
 
         <div className="reader-publication-list">
-          {publications.map((publication) => (
-            <article className="reader-publication-card" key={publication.id}>
-              <div className="reader-publication-card__main">
-                <h2>{publication.title}</h2>
-                {publication.review_status !== "verified" && <p className="muted">Метаданные требуют сверки с PDF</p>}
-                <p>
-                  {publication.authors.map((author) => author.full_name).join(", ") ||
-                    "Авторы не указаны"}
-                </p>
-                <p>
-                  {publication.year ?? "год не указан"} · {getPublicationTypeLabel(publication.publication_type)}
-                  {publication.doi ? ` · DOI: ${publication.doi}` : ""}
-                </p>
-
-                <div className="reader-publication-card__tags">
-                  {publication.topics.map((topic) => (
-                    <span key={`topic-${topic.id}`}>{topic.name}</span>
-                  ))}
-                  {publication.keywords.map((keyword) => (
-                    <span key={`keyword-${keyword.id}`}>{keyword.name}</span>
-                  ))}
-                </div>
-              </div>
-
-              <Link className="button button_secondary" to={`/publications/${publication.id}`}>
-                Открыть
-              </Link>
-            </article>
-          ))}
+          {publications.map(publication => <PublicationCard key={publication.id} publication={publication} />)}
 
           {!isLoading && !publications.length && (
             <p className="empty">Публикации не найдены.</p>

@@ -63,6 +63,25 @@ def disable_shared_ocr_cache(monkeypatch):
     monkeypatch.setattr(assistant, "_translation_cache", OrderedDict())
 
 
+@pytest.fixture(autouse=True)
+def substitute_entailment_model(monkeypatch):
+    """Legacy route tests isolate new costly model inference, not validators.
+
+    Dedicated scientific-claims tests inject RemoteClaimVerifier with controlled
+    model responses and exercise its real verdict/quotation validation.
+    """
+    from app.services import assistant_generation_service
+    from app.services.scientific_claims import ClaimVerdict
+
+    class ModelScores:
+        async def verify(self, claims, sources):
+            source_by_id = {s["source_id"]: s for s in sources}
+            return [ClaimVerdict(True, "entailment", list(c["source_ids"]),
+                [{"source_id": sid, "quote": source_by_id[sid]["quote"]} for sid in c["source_ids"]]) for c in claims]
+
+    monkeypatch.setattr(assistant_generation_service, "create_claim_verifier", lambda _: ModelScores())
+
+
 @pytest.fixture
 def ocr_cache(monkeypatch):
     from app.services import pdf_ocr_cache

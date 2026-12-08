@@ -28,7 +28,7 @@ from app.schemas.assistant import (
     ChatReply,
     AssistantMode,
 )
-from app.services.assistant_answer_service import single_answer_block
+from app.services.assistant_answer_service import single_answer_block, question_requests_bibliography
 from app.services.assistant_catalog_service import (
     answer_database_question as _answer_database_question,
 )
@@ -65,7 +65,8 @@ from app.services.llm.fallback import LLMFallbackError
 from app.services.publication_search_service import (
     PublicationSearch, content_search_question, extract_document_reference, search_publications,
 )
-from app.services.publication_eligibility import eligible_publication_ids
+from app.services.publication_eligibility import eligible_publication_ids, unavailable_document_answer
+from app.services.assistant_diagnostics import record_stage, text_identity, trace_assistant_request
 
 
 router = APIRouter(prefix="/assistant", tags=["Assistant"])
@@ -242,6 +243,7 @@ async def _get_chat(
     return result.scalar_one_or_none()
 
 
+@trace_assistant_request
 async def _answer_question(
     *,
     question: str,
@@ -270,6 +272,7 @@ async def _answer_question(
         **catalog_options,
     )
     if database_answer is not None:
+        record_stage("routing", route="catalog")
         logger.info("Assistant route=catalog origin=%s", database_answer["answer_origin"])
         return database_answer
 
@@ -280,6 +283,7 @@ async def _answer_question(
         source_scope = tuple(p.id for p in publications)
     elif mode != "general" and publication_context is not None and contextual_search_question(question, conversation) != question:
         source_scope = publication_context
+    record_stage("publication_lookup", explicit_reference=reference is not None, publication_ids=source_scope)
 
     strict_archive = (
         mode == "publications" or requires_publication_evidence(question)
@@ -291,8 +295,11 @@ async def _answer_question(
         return await answer_general_question(question=question, conversation=llm_conversation)
 
     if source_scope == ():
+        record_stage("outcome", reason="document_not_found")
         logger.info("Assistant route=missing_document")
-        answer = _insufficient_information_answer(question)
+        answer = ("Публикация с указанным названием не найдена в каталоге. Проверьте название или выберите статью из каталога."
+                  if detect_question_language(question) == "ru" else
+                  "No publication matching this title was found in the catalog. Check the title or select a publication from the catalog.")
         return {"question": question, "answer": answer, "sources": [],
                 "answer_blocks": single_answer_block(answer), "answer_origin": "internal", "catalog": None}
 
@@ -300,7 +307,12 @@ async def _answer_question(
     if source_scope is not None:
         allowed_ids = [publication_id for publication_id in allowed_ids if publication_id in source_scope]
     if not allowed_ids:
-        answer = _insufficient_information_answer(question)
+        record_stage("outcome", reason="document_unavailable" if source_scope else "no_eligible_documents")
+        answer = (await unavailable_document_answer(db, source_scope, language=detect_question_language(question))
+                  if source_scope else
+                  ("В базе нет доступных для внешнего ИИ материалов. Проверьте связанные PDF и разрешения передачи."
+                   if detect_question_language(question) == "ru" else
+                   "No archive materials are currently available to external AI. Check linked PDFs and sharing permissions."))
         return {"question": question, "answer": answer, "sources": [],
                 "answer_blocks": single_answer_block(answer), "answer_origin": "internal", "catalog": None}
 
@@ -327,6 +339,9 @@ async def _answer_question(
         except LocalLLMError as exc:
             search_model_error = exc
             logger.warning("Follow-up query rewrite failed: error=%s", type(exc).__name__)
+            record_stage("query_rewrite", status="failed", error=type(exc).__name__)
+        else:
+            record_stage("query_rewrite", status="rewritten", query=text_identity(search_question))
 
     async def translate_query(query: str, *, source_language: str) -> str:
         nonlocal search_model_error
@@ -353,7 +368,17 @@ async def _answer_question(
         limit=limit,
         min_similarity=min_similarity,
     )
-    if source_scope is not None and chunks and hasattr(repository, "neighboring_chunks") and limit > 2:
+    # Exact title/context selection already identifies the document. Generic
+    # questions ("main results") may have no lexical overlap with its passages;
+    # recover real bounded evidence without relaxing global search thresholds.
+    recovered_document = False
+    if not chunks and source_scope is not None and hasattr(repository, "document_chunks"):
+        recovery_options = {"preserve_bibliography": True} if question_requests_bibliography(question) else {}
+        chunks = await repository.document_chunks(limit=limit, **recovery_options)
+        recovered_document = bool(chunks)
+        record_stage("document_recovery", publication_ids=source_scope, output_count=len(chunks),
+                     chunk_ids=[c["chunk_id"] for c in chunks])
+    if source_scope is not None and chunks and not recovered_document and hasattr(repository, "neighboring_chunks") and limit > 2:
         neighbors = await repository.neighboring_chunks(chunks, limit=min(2, limit-2))
         if neighbors:
             chunks = [*chunks[:limit-len(neighbors)], *neighbors]
@@ -374,10 +399,15 @@ async def _answer_question(
         # Preserve its retryable provider error instead of claiming the
         # archive lacks information. Successful local retrieval still wins.
         if search_model_error is not None:
+            record_stage("outcome", reason="search_provider_error")
             raise search_model_error
         if not strict_archive:
             return await answer_general_question(question=question, conversation=llm_conversation, archive_searched=True)
-        answer = _insufficient_information_answer(question)
+        record_stage("outcome", reason="document_text_unavailable" if source_scope else "no_relevant_evidence")
+        answer = (("Публикация найдена в базе и PDF доступен, но подготовленный текст статьи недоступен. Проверьте обработку документа."
+                   if expected_language == "ru" else
+                   "The publication and its PDF were found, but its processed text is unavailable. Check document processing.")
+                  if source_scope else _insufficient_information_answer(question))
         return {
             "question": question,
             "answer": answer,
@@ -394,6 +424,17 @@ async def _answer_question(
         conversation=llm_conversation,
         detail_percent=detail_percent,
     )
+    if recovered_document and not result["sources"] and search_model_error is not None:
+        record_stage("outcome", reason="search_provider_error")
+        raise search_model_error
+    record_stage("outcome", reason="answered" if result["sources"] else "model_insufficient_evidence")
+    if source_scope is not None and not result["sources"]:
+        # A model's refusal cannot overrule the catalog/file checks above.
+        # Retain honest uncertainty about the answer, not about article presence.
+        answer = ("Публикация найдена в базе и её текст доступен. По отобранным фрагментам не удалось получить подтверждённый ответ на этот вопрос. Уточните, какой результат или раздел статьи вас интересует."
+                  if expected_language == "ru" else
+                  "The publication was found and its text is available. A supported answer to this question could not be established from the selected passages. Specify the result or section you are interested in.")
+        result = {**result, "answer": answer, "answer_blocks": single_answer_block(answer)}
     if not result["sources"] and not strict_archive:
         return await answer_general_question(question=question, conversation=llm_conversation, archive_searched=True)
     return result

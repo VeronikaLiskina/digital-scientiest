@@ -57,6 +57,7 @@ export function Topbar({ homeTo = "/" }: TopbarProps) {
             <span className="profile-button__chevron">⌄</span>
           </button>
           {isMenuOpen && <div className="profile-menu" role="menu">
+            <Link className="profile-menu__item" to="/profile" role="menuitem" onClick={() => setIsMenuOpen(false)}>Мой профиль</Link>
             {appSections.map((section) => <Link key={section.key}
               className={`profile-menu__item${section.key === currentSection ? " profile-menu__item_active" : ""}`}
               to={section.to} role="menuitem" aria-current={section.key === currentSection ? "page" : undefined}

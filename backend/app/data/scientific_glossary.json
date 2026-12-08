@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "terms": [
+    {
+      "id": "hydrocarbon_fluid",
+      "preferred": {"ru": "углеводородный флюид", "en": "hydrocarbon fluid"},
+      "evidence_patterns": ["\\bhydrocarbon(?:[-\\s]+rich)?\\s+fluids?\\b", "\\bуглеводородн\\w*\\s+флюид\\w*"],
+      "rejected_patterns": ["\\bгидрокарбонатн\\w*", "\\bbicarbonate\\b", "\\bhydrogen[-\\s]+carbonate\\b"],
+      "distinct_evidence_patterns": ["\\bbicarbonate\\b", "\\bhydrogen[-\\s]+carbonate\\b", "\\bгидрокарбонатн\\w*"],
+      "note": {
+        "ru": "Не путайте с гидрокарбонатным флюидом (bicarbonate / hydrogen carbonate): это другой химический состав; сохраняйте его только при явном подтверждении источником.",
+        "en": "Bicarbonate / hydrogen carbonate denotes a different composition; use it only if explicitly supported by the evidence."
+      }
+    },
+    {
+      "id": "tonstein",
+      "preferred": {"ru": "тонштейн", "en": "tonstein"},
+      "evidence_patterns": ["\\btonsteins?\\b", "\\bтонштейн\\w*"],
+      "rejected_patterns": ["\\bтонстен\\w*"],
+      "distinct_evidence_patterns": [],
+      "note": {"ru": "Не переводите как тонстен.", "en": "Preserve the original geological term."}
+    },
+    {
+      "id": "veinlet_apatite",
+      "preferred": {"ru": "прожилковый апатит", "en": "veinlet apatite"},
+      "evidence_patterns": ["\\bveinlet[-\\s]+apatite\\b", "\\bпрожилков\\w*\\s+апатит\\w*"],
+      "rejected_patterns": ["\\bвенеолит\\w*", "\\bвейнлет\\w*"],
+      "distinct_evidence_patterns": [],
+      "note": {"ru": "Veinlet описывает прожилковую форму, не отдельный минерал венеолит.", "en": "Veinlet describes the occurrence of apatite; preserve that qualifier."}
+    },
+    {
+      "id": "siltstone",
+      "preferred": {"ru": "алевролит", "en": "siltstone"},
+      "evidence_patterns": ["\\bsiltstones?\\b", "\\bалевролит\\w*"],
+      "rejected_patterns": ["\\bсиликит\\w*", "\\bsilicites?\\b"],
+      "distinct_evidence_patterns": ["\\bsilicites?\\b", "\\bсиликит\\w*"],
+      "note": {"ru": "Силикит (silicite) — другая порода; используйте это название только при явном подтверждении источником.", "en": "Silicite is a different rock; use it only if explicitly supported by the evidence."}
+    }
+  ]
+}

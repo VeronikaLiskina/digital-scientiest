@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 from typing import Any, Callable
+import asyncio
+from time import monotonic
 
 import httpx
+from app.services.assistant_diagnostics import record_stage
 from app.services.ai_configuration import validate_api_url
 from app.services.llm.access_errors import provider_access_error
 from app.services.llm.safe_transport import PublicAsyncTransport, PublicSyncTransport
@@ -102,39 +105,97 @@ class RemoteAPILLMProvider:
         self, prompt: str, *, system_prompt: str, response_format: ResponseFormat = None,
     ) -> str:
         payload = self._payload(prompt, system_prompt, response_format)
-        response = await self._send_async(payload)
-        return self._answer(response)
+        return await self._send_async(payload)
 
     async def check_connection(self) -> None:
         payload = self._payload('Reply OK', 'Connection test. Reply OK.', None)
         payload['max_completion_tokens'] = 16
-        self._answer(await self._send_async(payload), connection_test=True)
+        await self._send_async(payload, connection_test=True)
 
-    async def _send_async(self, payload: dict) -> httpx.Response:
-        if self.permission_check:
-            self.permission_check()
-        try:
-            async with httpx.AsyncClient(timeout=self.timeout, transport=PublicAsyncTransport(),
-                                         trust_env=False, follow_redirects=False) as client:
-                response = await client.post(self.url, headers=self.headers, json=payload)
-        except httpx.TimeoutException as exc:
-            raise LLMTimeoutError("API модели не ответил за отведённое время") from exc
-        except httpx.RequestError as exc:
-            raise LLMUnavailableError("Не удалось подключиться к API модели") from exc
-        return response
+    def _record_attempt(self, attempt: int, started: float, response=None, error=None) -> None:
+        usage = {}
+        if response is not None:
+            try:
+                body = response.json()
+                raw_usage = body.get("usage", {}) if isinstance(body, dict) else {}
+                if isinstance(raw_usage, dict):
+                    usage = {key: value for key in ("prompt_tokens", "completion_tokens", "total_tokens")
+                             if type(value := raw_usage.get(key)) is int and value >= 0}
+            except ValueError:
+                pass
+        record_stage("provider_attempt", provider=self.name, model=self.model, attempt=attempt,
+                     duration_ms=round(max(0, monotonic() - started) * 1000, 3),
+                     status="error" if error is not None else "success",
+                     **({"error": type(error).__name__} if error is not None else {}),
+                     **({"usage": usage} if usage else {}))
+
+    @staticmethod
+    def _retryable(error: BaseException) -> bool:
+        # Configuration, permission, timeout, 429 and malformed answers never retry.
+        return isinstance(error, (httpx.NetworkError, httpx.RemoteProtocolError, LLMUnavailableError))
+
+    def _remaining(self, deadline: float) -> float:
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            raise LLMTimeoutError("API модели не ответил за отведённое время")
+        return remaining
+
+    @staticmethod
+    def _raise_transport_error(error: BaseException) -> None:
+        if isinstance(error, (TimeoutError, httpx.TimeoutException)):
+            raise LLMTimeoutError("API модели не ответил за отведённое время") from error
+        if isinstance(error, httpx.RequestError):
+            raise LLMUnavailableError("Не удалось подключиться к API модели") from error
+        raise error
+
+    async def _send_async(self, payload: dict, *, connection_test: bool = False) -> str:
+        deadline = monotonic() + self.timeout
+        async with httpx.AsyncClient(timeout=self.timeout, transport=PublicAsyncTransport(),
+                                     trust_env=False, follow_redirects=False) as client:
+            for attempt in (1, 2):
+                if self.permission_check:
+                    self.permission_check()
+                remaining = self._remaining(deadline)
+                started, response = monotonic(), None
+                try:
+                    response = await asyncio.wait_for(
+                        client.post(self.url, headers=self.headers, json=payload,
+                                    timeout=self.timeout if attempt == 1 else remaining),
+                        timeout=remaining,
+                    )
+                    answer = self._answer(response, connection_test=connection_test)
+                    self._remaining(deadline)
+                except BaseException as exc:
+                    self._record_attempt(attempt, started, response, exc)
+                    if attempt == 1 and self._retryable(exc) and not isinstance(exc, httpx.TimeoutException):
+                        continue
+                    self._raise_transport_error(exc)
+                else:
+                    self._record_attempt(attempt, started, response)
+                    return answer
 
     def generate_sync(
         self, prompt: str, *, system_prompt: str, response_format: ResponseFormat = None,
     ) -> str:
         payload = self._payload(prompt, system_prompt, response_format)
-        if self.permission_check:
-            self.permission_check()
-        try:
-            with httpx.Client(timeout=self.timeout, transport=PublicSyncTransport(),
-                              trust_env=False, follow_redirects=False) as client:
-                response = client.post(self.url, headers=self.headers, json=payload)
-        except httpx.TimeoutException as exc:
-            raise LLMTimeoutError("API модели не ответил за отведённое время") from exc
-        except httpx.RequestError as exc:
-            raise LLMUnavailableError("Не удалось подключиться к API модели") from exc
-        return self._answer(response)
+        deadline = monotonic() + self.timeout
+        with httpx.Client(timeout=self.timeout, transport=PublicSyncTransport(),
+                          trust_env=False, follow_redirects=False) as client:
+            for attempt in (1, 2):
+                if self.permission_check:
+                    self.permission_check()
+                remaining = self._remaining(deadline)
+                started, response = monotonic(), None
+                try:
+                    response = client.post(self.url, headers=self.headers, json=payload,
+                                           timeout=self.timeout if attempt == 1 else remaining)
+                    answer = self._answer(response)
+                    self._remaining(deadline)
+                except BaseException as exc:
+                    self._record_attempt(attempt, started, response, exc)
+                    if attempt == 1 and self._retryable(exc) and not isinstance(exc, httpx.TimeoutException):
+                        continue
+                    self._raise_transport_error(exc)
+                else:
+                    self._record_attempt(attempt, started, response)
+                    return answer

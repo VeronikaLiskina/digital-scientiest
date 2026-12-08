@@ -106,7 +106,6 @@ SECTION_MARKERS = [
     "Funding:",
     "Data Availability Statement:",
     "Conflicts of Interest:",
-    "References",
 ]
 
 
@@ -173,6 +172,14 @@ def add_section_breaks(text: str) -> str:
 
 
 def detect_section_title(line: str) -> str | None:
+    # A bibliography heading must occupy the line. An in-text citation such
+    # as "references therein" must never discard the rest of the document.
+    if re.fullmatch(
+        r"(?:\d+(?:\.\d+)*[.)]?\s+)?(?:References(?:\s+(?:and\s+Notes|Cited))?|"
+        r"Bibliography|Literature\s+cited|Список\s+литературы|Литература)\s*[:.]?",
+        line.strip(), re.I,
+    ):
+        return "References"
     if re.fullmatch(r"Appendix\s+[A-Z](?:[.:]\s+.{1,100})?", line, re.I):
         return line
     numbered = re.match(
@@ -186,6 +193,8 @@ def detect_section_title(line: str) -> str | None:
     if len(line) <= 120 and re.fullmatch(r"\d+\.\d+(?:\.\d+)*\.?\s+[A-ZА-ЯЁ][^\n]+", line):
         return line
     for pattern, section_title in SECTION_PATTERNS:
+        if section_title == "References":
+            continue
         if re.search(pattern, line, flags=re.IGNORECASE):
             return section_title
 
@@ -272,7 +281,7 @@ def clean_pdf_text(text: str) -> str:
 
         # Убираем короткие дубли.
         # Например, повторяющиеся заголовки, футеры, подписи.
-        if len(line) < 90 and not re.search(r"\d", line):
+        if len(line) < 90 and not re.search(r"\d", line) and re.search(r"[A-Za-zА-Яа-яЁё]", line):
             normalized_line = line.lower()
 
             if normalized_line in seen_short_lines:
@@ -321,6 +330,12 @@ def split_page_into_blocks(
             continue
 
         detected_section = detect_section_title(line)
+
+        # Titles of cited papers can contain "Results", "Methods", etc.
+        # Once the actual bibliography starts, only an explicit appendix can
+        # reopen article evidence; don't index reference titles as new results.
+        if section_title == "References" and not (detected_section and re.match(r"^Appendix\s+[A-Z]", detected_section, re.I)):
+            continue
 
         if detected_section is not None:
             if buffer and section_title not in SKIP_SECTIONS:

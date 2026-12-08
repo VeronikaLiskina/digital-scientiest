@@ -36,12 +36,12 @@ def success():
     return httpx.Response(200, json={"choices": [{"message": {"content": "supported answer"}, "finish_reason": "stop"}]})
 
 
-async def test_short_rate_limit_retries_same_payload_after_provider_delay(make_provider, monkeypatch):
+async def test_server_error_retries_same_payload_after_provider_delay(make_provider, monkeypatch):
     requests, delays = [], []
 
     def respond(request):
         requests.append(json.loads(request.content))
-        return httpx.Response(429, headers={"Retry-After": "0.01"}, json={"error": {"message": "limited"}}) if len(requests) == 1 else success()
+        return httpx.Response(503, headers={"Retry-After": "0.01"}, json={"error": {"message": "unavailable"}}) if len(requests) == 1 else success()
 
     async def sleep(delay):
         delays.append(delay)
@@ -73,7 +73,7 @@ async def test_permission_revocation_during_wait_prevents_second_transmission(ma
 
     def respond(request):
         calls.append(request)
-        return httpx.Response(429, headers={"Retry-After": "0.01"}, json={"error": {"message": "limited"}})
+        return httpx.Response(503, headers={"Retry-After": "0.01"}, json={"error": {"message": "unavailable"}})
 
     async def sleep(_delay):
         nonlocal allowed
@@ -116,7 +116,7 @@ async def test_transient_failures_retry_once(make_provider, monkeypatch, failure
     assert delays == [1.0]
 
 
-async def test_repeated_short_rate_limit_stops_at_retry_budget(make_provider, monkeypatch):
+async def test_short_rate_limit_is_explicit_without_resubmitting(make_provider, monkeypatch):
     calls = []
 
     def respond(request):
@@ -129,7 +129,7 @@ async def test_repeated_short_rate_limit_stops_at_retry_budget(make_provider, mo
     monkeypatch.setattr(asyncio, "sleep", sleep)
     with pytest.raises(LLMRateLimitError):
         await make_provider(respond).generate("question", system_prompt="rules")
-    assert len(calls) == 2
+    assert len(calls) == 1
 
 
 async def test_cancel_during_retry_wait_prevents_second_send(make_provider, monkeypatch):
@@ -137,7 +137,7 @@ async def test_cancel_during_retry_wait_prevents_second_send(make_provider, monk
 
     def respond(request):
         calls.append(request)
-        return httpx.Response(429, headers={"Retry-After": "0.01"}, json={"error": {"message": "limited"}})
+        return httpx.Response(503, headers={"Retry-After": "0.01"}, json={"error": {"message": "unavailable"}})
 
     async def sleep(_delay):
         raise asyncio.CancelledError()

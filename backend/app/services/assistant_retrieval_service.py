@@ -10,6 +10,7 @@ from app.repositories.semantic_search_repository import (
     SemanticSearchRepository,
 )
 from app.services.embedding_service import EmbeddingService
+from app.services.assistant_diagnostics import record_stage, text_identity
 from app.services.llm.base import LocalLLMError
 from app.services.reranker_service import RerankerService
 from app.services.source_relevance import (
@@ -137,15 +138,11 @@ class AssistantRetrievalService:
             [*relevant_candidates, *translated_candidates]
         )
         if not combined_candidates:
+            record_stage("retrieval_finished", reason="relevance_gate_empty", output_count=0)
             return []
 
         reranker = await self._get_reranker()
-        reranked = await asyncio.to_thread(
-            reranker.rerank,
-            reranker_question,
-            combined_candidates,
-            limit=limit,
-        )
+        reranked = await self._rerank(reranker, reranker_question, combined_candidates, limit)
         # Two lexical matches are not sufficient evidence of strong retrieval:
         # the cross-encoder may reject both. Check its decision before skipping
         # bilingual search, otherwise English-only evidence is silently lost.
@@ -157,11 +154,23 @@ class AssistantRetrievalService:
                     translated_query, translated_results, allow_semantic_fallback=True,
                 )
                 if translated_candidates:
-                    additional = await asyncio.to_thread(
-                        reranker.rerank, translated_query, translated_candidates, limit=limit,
-                    )
+                    additional = await self._rerank(reranker, translated_query, translated_candidates, limit)
                     reranked = unique_ranked_chunks([*reranked, *additional])
-        return diversify_chunks_by_publication(reranked, limit)
+        selected = diversify_chunks_by_publication(reranked, limit)
+        record_stage("retrieval_finished", reason="selected" if selected else "reranker_empty",
+                     output_count=len(selected), chunk_ids=[c["chunk_id"] for c in selected])
+        return selected
+
+    async def _rerank(self, reranker, question, candidates, limit):
+        if hasattr(reranker, "rerank_with_diagnostics"):
+            ranked, scored = await asyncio.to_thread(reranker.rerank_with_diagnostics, question, candidates, limit=limit)
+            scores = [{"chunk_id": c["chunk_id"], "score": round(float(c["reranker_score"]), 6),
+                       "accepted": c["reranker_passed_threshold"]} for c in scored]
+        else:
+            ranked = await asyncio.to_thread(reranker.rerank, question, candidates, limit=limit)
+            scores = [{"chunk_id": c["chunk_id"], "score": c.get("reranker_score"), "accepted": True} for c in ranked]
+        record_stage("reranker", input_count=len(candidates), output_count=len(ranked), scores=scores)
+        return ranked
 
     async def _search(
         self,
@@ -172,6 +181,7 @@ class AssistantRetrievalService:
             self.embedding_service.embed_query,
             question,
         )
+        record_stage("query_embedding", model=self.embedding_service.model_name, query=text_identity(question))
         return await self.repository.search_chunks(
             query_embedding=query_embedding,
             embedding_model=self.embedding_service.model_name,
@@ -194,6 +204,8 @@ class AssistantRetrievalService:
             limit=len(candidates),
         )
         if not allow_semantic_fallback:
+            record_stage("relevance_gate", input_count=len(candidates), output_count=len(relevant),
+                         chunk_ids=[c["chunk_id"] for c in relevant])
             return relevant
 
         semantic_candidates = [
@@ -207,9 +219,12 @@ class AssistantRetrievalService:
                 or score_source_relevance(question, chunk).matched_specific_tokens
             )
         ][:MAX_TRANSLATED_SEMANTIC_CANDIDATES]
-        return unique_ranked_chunks(
+        selected = unique_ranked_chunks(
             [*relevant, *semantic_candidates]
         )[:HYBRID_TOP_K]
+        record_stage("relevance_gate", input_count=len(candidates), output_count=len(selected),
+                     chunk_ids=[c["chunk_id"] for c in selected])
+        return selected
 
     async def _translate_query(
         self,
@@ -223,10 +238,13 @@ class AssistantRetrievalService:
                 source_language=source_language,
             )
         except LocalLLMError as exc:
+            record_stage("query_translation", status="failed", error=type(exc).__name__)
             logger.warning("Bilingual search query translation failed: error=%s", type(exc).__name__)
             return ""
 
         translated_query = translated_query.strip()
+        record_stage("query_translation", status="translated" if translated_query else "empty",
+                     original=text_identity(question), translated=text_identity(translated_query))
         if not translated_query or translated_query.casefold() == question.casefold():
             return ""
         return translated_query

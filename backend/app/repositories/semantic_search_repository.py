@@ -4,10 +4,12 @@ from typing import Any
 
 from sqlalchemy import and_, case, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.models.document_chunk import DocumentChunk
 from app.models.publication import Publication
 from app.models.source_file import SourceFile
+from app.services.assistant_diagnostics import record_stage
 from app.services.scientific_query_expansion import (
     GEOCHRONOLOGY_FTS_MARKERS,
     expand_scientific_query_terms,
@@ -28,6 +30,9 @@ RRF_K = 60
 MIN_CANDIDATES_PER_RETRIEVER = 15
 
 FULL_TEXT_TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9]{2,}")
+# Uppercase headings also cover OCR-inserted spaces ("ЛИТЕР АТУР А").
+# Ordinary prose such as "обзор литературы" is deliberately not a boundary.
+BIBLIOGRAPHY_HEADING = r"(?:^|\s)(?:Л\s*И\s*Т\s*Е\s*Р\s*А\s*Т\s*У\s*Р\s*А|REFERENCES|BIBLIOGRAPHY)(?=\s|[.:]|$)"
 CHEMICAL_FORMULA_RE = re.compile(r"\b(?:[A-Z][a-z]?\d*){2,}\b")
 DECIMAL_RE = re.compile(r"\b\d+[.,]\d+\b")
 DOI_RE = re.compile(r"\b10\.\d{4,9}/[-._;()/:A-Z0-9]+", re.IGNORECASE)
@@ -278,6 +283,50 @@ class SemanticSearchRepository:
             statement = statement.where(DocumentChunk.publication_id.in_(self.allowed_publication_ids))
         return statement
 
+    async def document_chunks(self, *, limit: int = 5, preserve_bibliography: bool = False) -> list[dict[str, Any]]:
+        """Recover bounded evidence from an explicitly selected, permitted PDF.
+
+        A similarity score is not a document-existence test. This path does not
+        assert passage relevance; the answer must still pass citation/grounding
+        validation. Both scopes are required to prevent archive-wide fallback.
+        """
+        if not self.publication_ids or self.allowed_publication_ids is None or limit <= 0:
+            return []
+        text = func.lower(DocumentChunk.chunk_text)
+        priority = case(
+            (text.op("~")(r"\[section: [^\]]*(conclusion|заключ|вывод)"), 0),
+            (text.op("~")(r"\[section: [^\]]*(abstract|аннотац|results|результат)"), 1),
+            else_=2,
+        )
+        statement = select(
+            DocumentChunk.id.label("chunk_id"), DocumentChunk.publication_id,
+            DocumentChunk.chunk_index, DocumentChunk.chunk_text.label("text"),
+            DocumentChunk.page_number, Publication.title.label("publication_title"),
+            Publication.source_file_id, SourceFile.file_hash.label("source_file_hash"),
+        ).join(Publication, Publication.id == DocumentChunk.publication_id).outerjoin(
+            SourceFile, SourceFile.id == Publication.source_file_id,
+        ).where(func.length(func.trim(DocumentChunk.chunk_text)) > 0).order_by(
+            priority, DocumentChunk.chunk_index, DocumentChunk.id,
+        ).limit(min(limit, 8))
+        if not preserve_bibliography:
+            reference = aliased(DocumentChunk)
+            boundary = select(func.min(reference.chunk_index)).where(
+                reference.publication_id == DocumentChunk.publication_id,
+                reference.chunk_text.op("~")(BIBLIOGRAPHY_HEADING),
+            ).correlate(DocumentChunk).scalar_subquery()
+            # Retain the boundary chunk: useful conclusions can precede the
+            # heading in the same chunk. Trim only its bibliographic suffix.
+            statement = statement.where(or_(boundary.is_(None), DocumentChunk.chunk_index <= boundary))
+        rows = (await self.session.execute(self._apply_publication_filters(statement))).mappings().all()
+        recovered = []
+        for row in rows:
+            chunk = dict(row)
+            if not preserve_bibliography and (heading := re.search(BIBLIOGRAPHY_HEADING, chunk["text"])):
+                chunk["text"] = chunk["text"][:heading.start()].rstrip()
+            if chunk["text"].strip():
+                recovered.append({**chunk, "similarity": 0.0, "retrieval_method": "document_scope"})
+        return recovered
+
     async def neighboring_chunks(self, seeds: list[dict], *, limit: int = 2) -> list[dict]:
         """Fetch bounded adjacent evidence, using the same approval scope.
 
@@ -521,4 +570,6 @@ class SemanticSearchRepository:
         _log_results("vector_results", vector_results)
         _log_results("full_text_results", full_text_results)
         _log_results("rrf_results", rrf_results)
+        record_stage("candidate_search", vector_count=len(vector_results), full_text_count=len(full_text_results),
+                     output_count=len(rrf_results), chunk_ids=[r["chunk_id"] for r in rrf_results])
         return rrf_results

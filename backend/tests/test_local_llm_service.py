@@ -843,7 +843,7 @@ async def test_russian_question_retries_noisy_answer_and_returns_clean_text(monk
     assert "не прошёл проверку качества" in llm_service.prompts[1]
 
 
-async def test_russian_answer_retries_mixed_ocr_name_and_unrequested_authors(
+async def test_russian_answer_keeps_verified_fact_and_omits_unrequested_authors(
     monkeypatch,
     eligible_archive_db,
 ):
@@ -900,12 +900,12 @@ async def test_russian_answer_retries_mixed_ocr_name_and_unrequested_authors(
         embedding_service=StubEmbeddingService(),
     )
 
-    assert result["answer"] == (
-        "Территория сложена ордовикскими и силурийскими отложениями."
-    )
-    assert len(llm_service.prompts) == 2
+    assert result["answer"].startswith("Территория сложена ордовикскими отложениями.")
+    assert "Часть утверждений не подтверждена" in result["answer"]
+    assert "Ivanov" not in result["answer"]
+    assert "Gladкochуб" not in result["answer"]
+    assert len(llm_service.prompts) == 1
     assert "Ivanov et al." not in llm_service.prompts[0]
-    assert "не перечисляй авторов или литературу" in llm_service.prompts[1]
 
 
 async def test_answer_refuses_plain_text_fallback_without_precise_citations(

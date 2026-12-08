@@ -49,9 +49,11 @@ def enforce_api_access(request: Request, user: User = Depends(current_user)) -> 
     path = request.url.path.rstrip('/')
     # Auth endpoints are mounted outside the protected API router.
     chat = path == '/assistant/ask' or path == '/assistant/chats' or path.startswith('/assistant/chats/')
+    own_identity = ((path == '/api/profile/authorship' and request.method == 'PATCH')
+                    or (path == '/api/profile/authorship-claims' and request.method == 'POST'))
     sensitive = (path.startswith('/api/processing-logs') or path.startswith('/api/settings')
                  or path == '/api/ai-settings' or path.startswith('/api/ai-settings/'))
-    if (sensitive or (request.method not in ('GET', 'HEAD', 'OPTIONS') and not chat)) and user.role != 'curator':
+    if (sensitive or (request.method not in ('GET', 'HEAD', 'OPTIONS') and not chat and not own_identity)) and user.role != 'curator':
         raise HTTPException(status_code=403, detail='Curator access required')
     return user
 

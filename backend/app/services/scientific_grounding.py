@@ -7,6 +7,8 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from app.services.llm.base import LLMGenerationError
 from app.services.scientific_query_expansion import expand_scientific_query_terms
+from app.services.scientific_measurements import validate_age_evidence
+from app.services.scientific_glossary import validate_glossary_terms
 
 
 class ScientificGroundingError(LLMGenerationError):
@@ -25,7 +27,6 @@ UNRESOLVED_CONTINUITY = re.compile(
 )
 CONTINUITY = re.compile(r"\b(?:continuous|непрерывн\w*)", re.I)
 AGE = re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(?:Ma\b|Myr\b|млн(?:\s*лет)?)", re.I)
-AGE_PAIR = re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*±\s*(\d+(?:[.,]\d+)?)\s*(?:Ma\b|Myr\b|млн(?:\s*лет)?)", re.I)
 RU_FORMATION = re.compile(r"\b([А-Яа-яЁё-]{4,})\s+свит\w*", re.I)
 EN_FORMATION = re.compile(r"\b([A-Z][A-Za-z-]{2,})\s+(?:Fm\.?|Formation)\b")
 CLAUSE_BREAK = re.compile(
@@ -40,6 +41,13 @@ ABSENCE = re.compile(
 
 def _clauses(text):
     return [part for sentence in SENTENCES.split(text) for part in CLAUSE_BREAK.split(sentence)]
+
+
+def age_is_hedged(clause):
+    # A measured date can support a hypothesis without itself being tentative:
+    # «это предположение подтверждается U-Pb возрастом 252.0 ± 0.4 млн лет».
+    age_context = re.sub(r"\b(?:это\s+)?предположение\s+(?:частично\s+)?подтвержда\w*", "", clause, flags=re.I)
+    return bool(HEDGE.search(age_context))
 
 
 def _name_forms(name):
@@ -75,17 +83,8 @@ def validate_scientific_grounding(blocks, sources):
         text = block["text"]
         quotes = [s.get("quote") or "" for s in cited]
         evidence = "\n".join(quotes)
-        for pair_match in AGE_PAIR.finditer(text):
-            vicinity = text[max(0, pair_match.start()-60):pair_match.end()+45]
-            if re.search(r"некоррект|неправильн|неверн|incorrect|wrong|invalid|not correct", vicinity, re.I):
-                continue  # Mentioning a rejected value is not asserting it.
-            pair = pair_match.groups()
-            if not any(all(_rounded_matches(a, b) for a, b in zip(pair, source_pair))
-                       for source_pair in AGE_PAIR.findall(evidence)):
-                raise ScientificGroundingError("Точный возраст и его погрешность не подтверждены указанными цитатами; выберите подтверждающий фрагмент")
-        for bad, original in ((r"\bтонстен\w*", r"\btonstein\b"), (r"\bвенеолит\w*", r"\bveinlet\b")):
-            if re.search(bad, text, re.I) and re.search(original, evidence, re.I):
-                raise ScientificGroundingError("Искажён научный термин; используйте перевод из научного словаря инструкции")
+        validate_age_evidence(text, evidence)
+        validate_glossary_terms(text, evidence, language="ru" if re.search(r"[А-Яа-яЁё]", text) else "en")
         names = _formation_names(evidence)
         for clause in _clauses(text):
             if ABSENCE.search(clause):
@@ -112,5 +111,5 @@ def validate_scientific_grounding(blocks, sources):
             for age in AGE.findall(sentence):
                 occurrences = [part for quote in quotes for part in _clauses(quote)
                                if any(_rounded_matches(age, value) for value in AGE.findall(part))]
-                if occurrences and all(HEDGE.search(part) for part in occurrences) and not HEDGE.search(sentence):
+                if occurrences and all(age_is_hedged(part) for part in occurrences) and not age_is_hedged(sentence):
                     raise ScientificGroundingError("Утрачена оговорка источника о возможности указанного возраста; сохраните её в том же утверждении")

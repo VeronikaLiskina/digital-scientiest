@@ -8,6 +8,10 @@ import { RequireAuth } from "./components/auth/RequireAuth";
 import { AuthProvider } from "./context/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
 import { AiSettingsPage } from "./pages/AiSettingsPage";
+import { UsersPage } from "./pages/UsersPage";
+import { UserEditPage } from "./pages/UserEditPage";
+import { ProfilePage } from "./pages/ProfilePage";
+import { MyPublicationsPage } from "./pages/MyPublicationsPage";
 
 import { AuthorsPage } from "./pages/AuthorsPage";
 import { FilesPage } from "./pages/FilesPage";
@@ -37,6 +41,8 @@ const router = createBrowserRouter([
     element: <RequireAuth><ReaderLayout /></RequireAuth>,
     children: [
       { index: true, element: <ReaderHomePage /> },
+      { path: "profile", element: <ProfilePage /> },
+      { path: "my-publications", element: <MyPublicationsPage /> },
       { path: "laboratories", element: <LaboratoriesPage readOnly /> },
       { path: "publications", element: <ReaderPublicationsPage /> },
       {
@@ -55,6 +61,8 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage /> },
       { path: "ai-settings", element: <AiSettingsPage /> },
+      { path: "users", element: <UsersPage /> },
+      { path: "users/:userId/edit", element: <UserEditPage /> },
       { path: "laboratories", element: <LaboratoriesPage /> },
 
       { path: "publications", element: <PublicationsPage /> },

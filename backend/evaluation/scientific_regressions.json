@@ -1,0 +1,206 @@
+{
+  "description": "Original ten evaluated articles. Verbatim corpus evidence, human-selected supported claims and explicit negative mutations. Semantic verdict fixtures test the contract; they do not measure live-model accuracy.",
+  "cases": [
+    {
+      "id": "article-007",
+      "publication_id": 7,
+      "title": "NEW DATA ON AGE AND NATURE OF CARBONIZATION WITHIN SOUTHERN FLANK OF THE BAIKAL LEDGE OF THE SIBERIAN CRATON BASEMENT",
+      "question": "Какие основные результаты исследования приведены в статье «NEW DATA ON AGE AND NATURE OF CARBONIZATION WITHIN SOUTHERN FLANK OF THE BAIKAL LEDGE OF THE SIBERIAN CRATON BASEMENT»? Ответь по материалам этой статьи и укажи источники.",
+      "allowed_publication_ids": [
+        7
+      ],
+      "source": {
+        "source_id": "chunk-2773",
+        "chunk_id": 2773,
+        "publication_id": 7,
+        "page_number": 3,
+        "quote": "[section: Metadata]\n[page: 3]\nic zones accompanied by hydrothermal change and deposits of carbon matter withi n high - metamorphized formations of the Siberian Craton Baikal ledge. Isotope carbon composition from dynamoschists and carbonaceous material composition with residual hydrocarbon radicals point to its deposition from fluid enriched in hydrocarbons. Accessory phases in intergrowths with CM indicate a transport of Fe, Ti, Ni, Cu, Zn, Sn, REE and Zr by hydrocarbon fluid and native metal composition typical of basite -hyperbasite magmas point to possible deep -seated source of fluid. 40Ar-39Ar muscovite dating (1947±7.8 Ma) allows to relate the Baikal ledge dynamometamorphism to accretion of the Akitkan folded system with the ancient Craton complexes. Acknowledgements. This study was supported by the Russian Foundation for Basic Research (Progect No. 16-05-0032)."
+      },
+      "supported_claim": "Карбонизация связана с углеводородным флюидом.",
+      "unsupported_claim": "Карбонизация связана с гидрокарбонатным флюидом.",
+      "negative_check": "deterministic",
+      "reason": "Known hydrocarbon mistranslation"
+    },
+    {
+      "id": "article-008",
+      "publication_id": 8,
+      "title": "ПЕРСПЕКТИВЫ КОРЕННОЙ ЗОЛОТОНОСНОСТИ ЮГА СИБИРСКОЙ ПЛАТФОРМЫ ПО РЕЗУЛЬТАТАМ ИЗУЧЕНИЯ МОРФО-ГЕОХИМИЧЕСКИХ ОСОБЕННОСТЕЙ ШЛИХОВОГО ЗОЛОТА",
+      "question": "Какие основные результаты исследования приведены в статье «ПЕРСПЕКТИВЫ КОРЕННОЙ ЗОЛОТОНОСНОСТИ ЮГА СИБИРСКОЙ ПЛАТФОРМЫ ПО РЕЗУЛЬТАТАМ ИЗУЧЕНИЯ МОРФО-ГЕОХИМИЧЕСКИХ ОСОБЕННОСТЕЙ ШЛИХОВОГО ЗОЛОТА»? Ответь по материалам этой статьи и укажи источники.",
+      "allowed_publication_ids": [
+        8
+      ],
+      "source": {
+        "source_id": "chunk-2795",
+        "chunk_id": 2795,
+        "publication_id": 8,
+        "page_number": 5,
+        "quote": "[section: Результаты]\n[page: 5]\nРезультаты исследований. Обработка результатов измерений и разделение золота на типы выполнены с учётом пробности (рис. 3), химического состава (см. таблицу), морфологии и внутреннего строения золотин (рис. 4). Всего на исследованных пло - щадях выделено 4 типа шлихового золота. I тип ‒ высокопробное золото (900‒1000 ‰) комковидной формы с мелкими вростками кварца, се - рицита, альбита (см. рис. 4, А). Встречается на всех изученных площадях. По аналогии с востоком Си - бирской платформы [8] источниками высокопроб - ного золота I типа предполагается золото-кварце - вое оруденение докембрийского этапа. В совре - менные отложения древнее золото может попасть из трапповых туфов, содержащих золотоносные обломки пород фундамента, а также из терриген - ных отложений осадочного чехла. Источником вы - сокопробного золота может служить золото-платиновое оруденение в трапповых интрузиях и в их экзоконтактах. Такие проявления золото-платинового оруденения известны на севере Сибирской платформы [17]. Высокопробное золото содержат же - лезные руды трапповых диатрем, обломки которых с повышенными содержаниями золота выявлены геологосъёмочными работами на Усть-Илимской площади."
+      },
+      "supported_claim": "Выделены четыре типа шлихового золота.",
+      "unsupported_claim": "Выделены два типа шлихового золота.",
+      "negative_check": "semantic",
+      "reason": "Mutated number of gold types"
+    },
+    {
+      "id": "article-009",
+      "publication_id": 9,
+      "title": "ПЕРВЫЕ ДАННЫЕ ПО РАСПРЕДЕЛЕНИЮ ЭЛЕМЕНТОВ ПЛАТИНОВОЙ ГРУППЫ (IR, OS, RU, PT, PD) И RE В ОСТРОВОДУЖНЫХ БАЗАЛЬТАХ КАМЧАТКИ",
+      "question": "Какие основные результаты исследования приведены в статье «ПЕРВЫЕ ДАННЫЕ ПО РАСПРЕДЕЛЕНИЮ ЭЛЕМЕНТОВ ПЛАТИНОВОЙ ГРУППЫ (IR, OS, RU, PT, PD) И RE В ОСТРОВОДУЖНЫХ БАЗАЛЬТАХ КАМЧАТКИ»? Ответь по материалам этой статьи и укажи источники.",
+      "allowed_publication_ids": [
+        9
+      ],
+      "source": {
+        "source_id": "chunk-2828",
+        "chunk_id": 2828,
+        "publication_id": 9,
+        "page_number": 1,
+        "quote": "[section: Metadata]\n[page: 1]\n92 Интерес исследователей к распределению элементов платиновой группы (ЭПГ) в мантийных магмах обусловлен двумя причинами: первая – некоторые типы мантийных магм несут повышенные концентрации ЭПГ и, следовательно, могут являться потенциально рудоносными [2]; вторая – характер распределения ЭПГ может давать дополнительные сведения собственно о процессах магмообразования [5, 9, 11, 15]. Петрогенетическая информация такого рода для базальтоидов различных геодинамических обстановок лимитируется малым количеством опубликованных анализов ЭПГ, что связано со сложностью определения их концентраций на уровне меньше 1 г/т. Удовлетворяющая таким условиям методика определения ЭПГ и Re, разработанная и апробированная авторами статьи [3], позволила получить первые сведения о распределении полного спектра ЭПГ (за исключением Rh) и Re в репрезентативных образцах базальтов островодужной системы Камчатки (рис. 1). На первом этапе исследований по распределению ЭПГ в базальтоидах Камчатки были проанализированы шесть образцов плиоцен-четвертичных базальтов низкои умеренно калиевого типов."
+      },
+      "supported_claim": "Проанализированы шесть образцов плиоцен-четвертичных базальтов.",
+      "unsupported_claim": "Проанализированы шесть образцов гранитов.",
+      "negative_check": "semantic",
+      "reason": "Changed material while retaining sample count"
+    },
+    {
+      "id": "article-010",
+      "publication_id": 10,
+      "title": "Megafloods of Northern Asia",
+      "question": "Какие основные результаты исследования приведены в статье «Megafloods of Northern Asia»? Ответь по материалам этой статьи и укажи источники.",
+      "allowed_publication_ids": [
+        10
+      ],
+      "source": {
+        "source_id": "chunk-2844",
+        "chunk_id": 2844,
+        "publication_id": 10,
+        "page_number": 2,
+        "quote": "[section: Abstract]\n[page: 2]\nABSTRACT ‘Megaflood’ refers to very-large-scale, high-energy catastrophic outbursts of water from natural and artificial reservoirs. For example, such outbursts may be caused by the collapse of a natural dam, or by the rapid introduction into a large waterbody of significant amounts of rocks and/or ice. Megafloods have periodically occurred in Northern Asia during the Pleistocene and probably during the Holocene as well. This special issue of International Geology Review presents a collection of papers dealing with various aspects of this fascinating topic."
+      },
+      "supported_claim": "Мегапаводки происходили в плейстоцене и, вероятно, в голоцене.",
+      "unsupported_claim": "Доказано, что мегапаводки происходили в голоцене.",
+      "negative_check": "semantic",
+      "reason": "Removed uncertainty"
+    },
+    {
+      "id": "article-011",
+      "publication_id": 11,
+      "title": "РАННЕПРОТЕРОЗОЙСКИЕ ОТЛОЖЕНИЯ ИЛИКТИНСКОЙ СВИТЫ КАК ИНДИКАТОРЫ ЭВОЛЮЦИИ АКИТКАНСКОГО ОРОГЕНА (ЮГ СИБИРСКОГО КРАТОНА)",
+      "question": "Какие основные результаты исследования приведены в статье «РАННЕПРОТЕРОЗОЙСКИЕ ОТЛОЖЕНИЯ ИЛИКТИНСКОЙ СВИТЫ КАК ИНДИКАТОРЫ ЭВОЛЮЦИИ АКИТКАНСКОГО ОРОГЕНА (ЮГ СИБИРСКОГО КРАТОНА)»? Ответь по материалам этой статьи и укажи источники.",
+      "allowed_publication_ids": [
+        11
+      ],
+      "source": {
+        "source_id": "chunk-2938",
+        "chunk_id": 2938,
+        "publication_id": 11,
+        "page_number": 1,
+        "quote": "[section: Metadata]\n[page: 1]\n631 Поступила в редакцию 31.08.2023, принята в печать 08.12.2023 Опубликована онлайн: 10.12.2023 УДК 552.51:550.93:551.72 Р АННЕПРОТЕРОЗОЙСКИЕ ОТЛОЖЕНИЯ ИЛИКТИНСКОЙ СВИТЫ КАК ИНДИКАТОРЫ ЭВОЛЮЦИИ АКИТКАНСКОГО ОРОГЕНА ( юг Сибирского кратона) У.С. Ефремова, Т.В. Донская, Д.П. Гладкочуб, А.М. Мазукабзов, А.В. Иванов, Н.В. Брянский Институт земной коры СО РАН, 664033, Иркутск, ул. Лермонтова, 128, Россия Приводятся результаты петрографических, геохимических и геохронологических (LA-ICP-MS) исследований раннепротерозойских терригенных пород (песчаников и сланцев) верхней части иликтинской свиты сарминской серии Байкальского выступа фундамента Сибирского кратона. Петрохимические и петрографические характеристики позволяют рассматривать песчаники иликтинской свиты как полимиктовые и граувакковые песчаники, а сланцы как граувакковые алевролиты и алевропелитовые аргиллиты. Минеральный и химический состав пород иликтинской свиты указывает на преобладание пород кислого состава в области их источника."
+      },
+      "supported_claim": "Сланцы представлены граувакковыми алевролитами и алевропелитовыми аргиллитами.",
+      "unsupported_claim": "Сланцы представлены граувакковыми силикитами.",
+      "negative_check": "deterministic",
+      "reason": "Known siltstone mistranslation"
+    },
+    {
+      "id": "article-012",
+      "publication_id": 12,
+      "title": "ПРИРОДНЫЕ ЯВЛЕНИЯ И ВЕЩЕСТВО АБЛЯЦИОННОГО СЛЕДА ВИТИМСКОГО МЕТЕОРОИДА (25 СЕНТЯБРЯ 2002 Г.)",
+      "question": "Какие основные результаты исследования приведены в статье «ПРИРОДНЫЕ ЯВЛЕНИЯ И ВЕЩЕСТВО АБЛЯЦИОННОГО СЛЕДА ВИТИМСКОГО МЕТЕОРОИДА (25 СЕНТЯБРЯ 2002 Г.)»? Ответь по материалам этой статьи и укажи источники.",
+      "allowed_publication_ids": [
+        12
+      ],
+      "source": {
+        "source_id": "chunk-1320",
+        "chunk_id": 1320,
+        "publication_id": 12,
+        "page_number": 2,
+        "quote": "[section: Metadata]\n[page: 2]\nПРИРОДНЫЕ ЯВЛЕНИЯ И ВЕЩЕСТВО АБЛЯЦИОННОГО СЛЕДА 483 на окружающую природу является несомненным, хотя и вызывает ряд вопросов. Амплитуда волны, пришедшей с высоты 20–30 км, не должна быть существенной, что не согласуется с множеством поваленных и поврежденных деревьев. Основная задача второй Витимской экспедиции в апреле 2003 г. заключалась в отборе снега в гольцовой части горного хребта вдоль траектории полета и вероятного падения метеороида. По данным метеорологической службы на вершинах гор снег к этому моменту уже лежал (2–5 см), и, следовательно, в самом нижнем его слое могли сохраниться частицы космогенного вещества. В момент опробования толщина снегового покрова превышала 1.5 м. В пробы отбирался нижний слой снега(10–15 см), лежащий на мерзлом грунте, из расчисток площадью 1–2 м 2 . Всего было отобрано 13 проб снега на вершинах сопок высотой 1000 и более метров, включая фоновую пробу (снег со льда р. Витим). Проекция трассы Витимского метеороида приходится на территорию Мамско-Чуйского района, где на современном эрозионном срезе распространены породы карбонатно-терригенной толщи мамской серии."
+      },
+      "supported_claim": "Было отобрано тринадцать проб снега.",
+      "unsupported_claim": "Было отобрано тридцать проб снега.",
+      "negative_check": "semantic",
+      "reason": "Mutated snow sample count"
+    },
+    {
+      "id": "article-013",
+      "publication_id": 13,
+      "title": "РАСТЯЖЕНИЕ В БАЙКАЛЬСКОМ РИФТЕ И ГЛУБИНА ФОРМИРОВАНИЯ БАЗАЛЬТОВЫХ МАГМ",
+      "question": "Какие основные результаты исследования приведены в статье «РАСТЯЖЕНИЕ В БАЙКАЛЬСКОМ РИФТЕ И ГЛУБИНА ФОРМИРОВАНИЯ БАЗАЛЬТОВЫХ МАГМ»? Ответь по материалам этой статьи и укажи источники.",
+      "allowed_publication_ids": [
+        13
+      ],
+      "source": {
+        "source_id": "chunk-6341",
+        "chunk_id": 6341,
+        "publication_id": 13,
+        "page_number": 1,
+        "quote": "[publication: РАСТЯЖЕНИЕ В БАЙКАЛЬСКОМ РИФТЕ И ГЛУБИНА ФОРМИРОВАНИЯ БАЗАЛЬТОВЫХ МАГМ]\n[section: Metadata]\n[pages: 1]\n\n510 Считается, что раскрытие Байкальской рифтовой системы происходит в результате вращения против часовой стрелки Амурской микроплиты относительно стабильного Сибирского кратона [1]. Полюс вращения расположен на северовосточном окончании рифтовой системы в районе Чарской впадины [1, 2] (рис. 1). По гравиметрическим данным установлено, что величина растяжения линейно возрастает от полюса вращения в сторону Южно-Байкальской впадины [2]. Недавние данные сейсмического профилирования через Южно-Байкальскую впадину выявили, что под ней отсутствует поднятие границы Мохо, однако в низах коры фиксируется высокоскоростная аномалия, интерпретируемая как серия глубинных базитовых интрузий [3]. Растяжение коры компенсируется не ее утонением, а внедрением магм [3]. В то же время в пределах самых крупных Байкальских впадин проявления вулканизма отсутствуют [4] (рис. 1). Таким образом, вопрос соотношения вулканизма и рифтогенеза остается открытым. В этой работе определена глубина формирования первичных базальтовых магм под различными вулканическими полями Байкальской рифтовой системы на основании химического состава продуктов извержения. Показано, что между глубиной формирования магм и величиной растяжения коры существует обратная корреляция, т.е. чем сильнее растяжение, тем меньше глубина, что говорит о контроле вулканизма процессами рифтогенеза. Обсуждается также роль подтока глубинного мантийного вещества в формировании базальтовых магм. На северовостоке Байкальской рифтовой системы существуют два сравнительно небольших позднекайнозойских вулканических поля (~100 км в поперечнике) – Удоканское и Витимское (рис. 1). Первое из них находится на южном борту Чарской впадины, а второе – в районе малых впадин вне осевой части рифтовой системы. На югозападе рифтовой системы позднекайнозойский вулканизм проявился на более обширной территории (более 450 км в поперечнике) в пределах впадин (Тункинской и Хубсугульской), на их бортах (например, на хр. Хамар-Дабан), а также в районах без видимых структур растяжения (например, хр. Восточный Саян)."
+      },
+      "supported_claim": "Между глубиной формирования магм и величиной растяжения коры существует обратная корреляция.",
+      "unsupported_claim": "Между глубиной формирования магм и величиной растяжения коры существует прямая корреляция.",
+      "negative_check": "semantic",
+      "reason": "Reversed relationship"
+    },
+    {
+      "id": "article-015",
+      "publication_id": 15,
+      "title": "ПОЗДНЕПЕРМСКИЕ И РАННЕТРИАСОВЫЕ МАГМАТИЧЕСКИЕ ИМПУЛЬСЫ В АНГАРО-ТАСЕЕВСКОЙ СИНКЛИНАЛИ, ЮЖНО-СИБИРСКИЕ ТРАППЫ И ИХ ВОЗМОЖНОЕ ВЛИЯНИЕ НА ОКРУЖАЮЩУЮ СРЕДУ",
+      "question": "Какие основные результаты исследования приведены в статье «ПОЗДНЕПЕРМСКИЕ И РАННЕТРИАСОВЫЕ МАГМАТИЧЕСКИЕ ИМПУЛЬСЫ В АНГАРО-ТАСЕЕВСКОЙ СИНКЛИНАЛИ, ЮЖНО-СИБИРСКИЕ ТРАППЫ И ИХ ВОЗМОЖНОЕ ВЛИЯНИЕ НА ОКРУЖАЮЩУЮ СРЕДУ»? Ответь по материалам этой статьи и укажи источники.",
+      "allowed_publication_ids": [
+        15
+      ],
+      "source": {
+        "source_id": "chunk-2686",
+        "chunk_id": 2686,
+        "publication_id": 15,
+        "page_number": 1,
+        "quote": "[section: Metadata]\n[page: 1]\nбогатыми органикой сланцами нефтеносными эвапоритами и последующей генерацией и выбросом токсических газов (выброс сибирских газов: модель ВСГ (SGV)). Частично это предположение подтверждается U-Pb возрастом 252.0 ± 0.4 млн лет одного из долеритовых силлов из юго-восточной части поля cибирских траппов, эта датировка соответствует рубежу пермь—триас и приуроченному к нему известному массовому вымиранию биоты. В этой работе для двух других долеритовых силлов были получены датировки по цирконам U-Pb SHRIMP методом: 254.2 ± 2.3 млн лет и 249.6 ± 1.5 млн лет. Первая датировка согласуется в пределах ошибки с ранее опубликованным возрастом долеритовых силлов, а вторая согласуется с U-Pb датировками, полученными для лав и интрузий северной части площади развития сибирских траппов. Новые датировки соответствуют рубежам Каньшиньянь/Вучиапиньянь и Спатьянь/Смитьянь. Анализ 40Ar/39Ar и U-Pb SHRIMP датировок, ранее опубликованных для юго-восточной части провинции сибирских траппов показывает, что на рубежах Анишьянь/Спатьянь, поздний/средний Анишьянь и Ландиань/Анишьянь соответственно, по-видимому, имели место три другие импульса магматизма."
+      },
+      "supported_claim": "Возраст одного из долеритовых силлов составляет 252,0 ± 0,4 млн лет.",
+      "unsupported_claim": "Возраст одного из долеритовых силлов составляет 900 ± 0,4 млн лет.",
+      "negative_check": "deterministic",
+      "reason": "Invented sill age"
+    },
+    {
+      "id": "article-016",
+      "publication_id": 16,
+      "title": "EARLY CAMBRIAN SHOSHONITIC MAGMATISM AT THE NORTHEAST OF THE SIBERIAN CRATON, RUSSIA",
+      "question": "Какие основные результаты исследования приведены в статье «EARLY CAMBRIAN SHOSHONITIC MAGMATISM AT THE NORTHEAST OF THE SIBERIAN CRATON, RUSSIA»? Ответь по материалам этой статьи и укажи источники.",
+      "allowed_publication_ids": [
+        16
+      ],
+      "source": {
+        "source_id": "chunk-1333",
+        "chunk_id": 1333,
+        "publication_id": 16,
+        "page_number": 1,
+        "quote": "[section: Metadata]\n[page: 1]\nons of mafic dyke s and sills of the Chekurovka anticline, which was not recorded by previous studies (Khudoley et al., 2013; Prokopiev et al., 2016). The studied mafic rocks were collected during 2017 field campaign along Neleger (right tributary of Lena). Dykes and sills are located wit hin Neoproterozoic sediments of the Neleger and Kharayutekh Formations and Early Cambrian Tyuser Fo rmation (Oleinikov, 1983). At the base of the Tyuser Formation conglomerates are located whose pe bbles have rhyolitic composition. Zircons from these pebbles were dated by U-Pb method using SHRIMP independently by (Bowring et al., 1993) and (Prokopiev et al., 2016) and the resulting age esti mations 534.6 ± 0.4 Ma and 532.6 ± 3.1 Ma, respectively, were taken as the age of the Pre-Camb rian – Cambrian boundary. In previous studies (Khudoley et al., 2013; Prokopiev et al., 2016), ma fic igneous rocks were analyzed mainly from Neoproterozic part of the section. Only few Early C ambrian samples were also analyzed. In our study, we analyzed only Early Cambrian rocks, extending the available information into a younger period."
+      },
+      "supported_claim": "Ранее для цирконов из риолитовых галек получены датировки 534,6 ± 0,4 млн лет и 532,6 ± 3,1 млн лет.",
+      "unsupported_claim": "В текущем исследовании впервые получена датировка цирконов из риолитовых галек 534,6 ± 0,4 млн лет.",
+      "negative_check": "semantic",
+      "reason": "False attribution of a prior study result"
+    },
+    {
+      "id": "article-017",
+      "publication_id": 17,
+      "title": "METASOMATIC AND MAGMATIC PROCESSES IN THE MANTLE LITHOSPHERE OF THE BIREKTE TERRAIN OF THE SIBERIAN CRATON AND THEIR EFFECT ON THE LITHOSPHERE EVOLUTION",
+      "question": "Какие основные результаты исследования приведены в статье «METASOMATIC AND MAGMATIC PROCESSES IN THE MANTLE LITHOSPHERE OF THE BIREKTE TERRAIN OF THE SIBERIAN CRATON AND THEIR EFFECT ON THE LITHOSPHERE EVOLUTION»? Ответь по материалам этой статьи и укажи источники.",
+      "allowed_publication_ids": [
+        17,
+        104
+      ],
+      "source": {
+        "source_id": "chunk-6060",
+        "chunk_id": 6060,
+        "publication_id": 104,
+        "page_number": 1,
+        "quote": "[publication: METASOMATIC AND MAGMATIC PROCESSES IN THE MANTLE LITHOSPHERE OF THE BIREKTE TERRAIN OF THE SIBERIAN CRATON AND THEIR EFFECT ON THE LITHOSPHERE EVOLUTION]\n[section: Abstract]\n[pages: 1–2]\n\nPetrographically, the differentiated series of phlogopite-ilmenite hyperbasites belongs to mantle magmatites, except for younger deformed phlogopite-amphibole rocks from zones of deep faults. ISSN 2078-502X Paleogeodynamics\n\nL.V. Solov’eva et al.: Metasomatic and magmatic processes in the mantle lithosphere… Unlike corresponding minerals in the Mg pyroxenite -peridotite series, minerals from the Phl -Ilm hyperbasites are characterized by lower magnesium index (Mg#), considerably higher contents of TiO 2 and FeO, and lower contents of significantly distant from points of mica from the phlogopite -ilmenite parageneses (Fig. 24). In the parageneses of the Mg pyroxenite-peridotite series, phlogopite plates have homogen ous compositions in contrast to zonal phlogopite in the Phl-Ilm hyperbasites. In Phl -Amph metasomatites of the Mg series, amphibole is represented by typical pargasite, and its chemical composition is sharply different from that of K -richterite from the de formed phlogopite-amphibole The 40Ar/39Ar age in the range from 1640 to 1800 Ma (Fig. 25) is determined for phlogopite from the metasomatic phlogopite-amphibole veinlets and intergranular reaction pa tches in the garnet olivine websterite of the Mg series. For mica from the garnetless Phl -Ilm websterites, ages are 869 and 851 Ma ( Fig. 25). Mica from the garnetcontaining Phl-Ilm lherzolites is much younger (608 and 495 Ma). The age of mica from the def ormed phlogopite-amphibole rock is 167 Ma, which is close to the age of kimberlites of the Kuoika field. Metasomatic phlogopite (1640 –1800 Ma) originated somewhat later than the Birekte terrain accretion to the S iberian craton (1.8 –1.9 Ga) [ Rosen, 2003], and its age determination may be explained by a partial loss of 40Ar in the analysed medium."
+      },
+      "supported_claim": "Возраст слюды из безгранатовых вебстеритов Phl–Ilm-серии составляет 869 млн лет.",
+      "unsupported_claim": "Возраст слюды Phl–Ilm-серии составляет 1,64–1,8 млрд лет.",
+      "negative_check": "deterministic",
+      "reason": "Wrong series; equivalent publication 104 is allowed"
+    }
+  ]
+}

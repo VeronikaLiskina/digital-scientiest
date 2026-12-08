@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import json
 from typing import Any
 
 from app.services.assistant_answer_service import (
@@ -8,6 +9,7 @@ from app.services.assistant_answer_service import (
     parse_structured_rag_answer,
     question_requests_bibliography,
     validate_human_answer,
+    _strip_optional_json_fence,
 )
 from app.services.assistant_chat_service import source_id
 from app.services.assistant_citation_service import citation_snapshot
@@ -16,6 +18,8 @@ from app.services.llm.base import LLMGenerationError
 from app.services.local_llm_service import LocalLLMService
 from app.services.prompt_builder import build_rag_context, build_rag_prompt
 from app.services.scientific_grounding import ScientificGroundingError, validate_scientific_grounding
+from app.services.assistant_diagnostics import record_stage, text_identity
+from app.services.scientific_claims import create_claim_verifier, split_claim_blocks
 
 
 logger = logging.getLogger(__name__)
@@ -39,8 +43,9 @@ def build_answer_sources(chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
 class AssistantGenerationService:
     """Build, generate and validate a source-grounded assistant answer."""
 
-    def __init__(self, llm_service: LocalLLMService) -> None:
+    def __init__(self, llm_service: LocalLLMService, *, claim_verifier=None) -> None:
         self.llm_service = llm_service
+        self.claim_verifier = claim_verifier if claim_verifier is not None else create_claim_verifier(llm_service)
 
     async def generate(
         self,
@@ -65,6 +70,8 @@ class AssistantGenerationService:
             "final_selected_chunks=%s",
             [chunk.get("chunk_id") for chunk in ranked_chunks],
         )
+        record_stage("generation_context", chunk_ids=[c["chunk_id"] for c in ranked_chunks],
+                     context=text_identity(context))
         prompt = build_rag_prompt(
             question,
             context,
@@ -86,6 +93,7 @@ class AssistantGenerationService:
                 available_sources=available_sources,
             )
         except LLMGenerationError as first_exc:
+            record_stage("answer_validation", attempt=1, status="rejected", error=type(first_exc).__name__)
             logger.warning(
                 "Structured assistant answer rejected on first attempt: %s",
                 first_exc,
@@ -100,7 +108,9 @@ class AssistantGenerationService:
                     available_sources=available_sources,
                 )
             except LLMGenerationError as second_exc:
+                record_stage("answer_validation", attempt=2, status="rejected", error=type(second_exc).__name__)
                 if isinstance(second_exc, ScientificGroundingError):
+                    record_stage("generation_outcome", reason="scientific_validation_failed")
                     answer = ("Не удалось подтвердить вывод по найденным фрагментам. Уточните вопрос или проверьте исходную статью."
                               if expected_language == "ru" else
                               "The retrieved evidence does not establish this conclusion. Please clarify the question or check the original paper.")
@@ -136,6 +146,7 @@ class AssistantGenerationService:
             source_by_id[used_source_id]
             for used_source_id in used_source_ids
         ]
+        record_stage("generation_outcome", reason="answered" if sources else "model_insufficient_evidence")
         return {
             "question": question,
             "answer": answer_text_from_blocks(answer_blocks),
@@ -159,17 +170,85 @@ class AssistantGenerationService:
             expected_language=expected_language,
             structured_output=True,
         )
-        blocks = parse_structured_rag_answer(
-            raw_answer,
-            allowed_source_ids=allowed_source_ids,
-        )
-        validate_human_answer(
-            blocks,
-            expected_language=expected_language,
-            allow_bibliography=allow_bibliography,
-        )
-        validate_scientific_grounding(blocks, available_sources)
-        return blocks
+        record_stage("model_response", response=text_identity(raw_answer))
+        blocks, structural_errors = self._parse_candidate_blocks(raw_answer, allowed_source_ids)
+        candidates, rejected = [], list(structural_errors)
+        insufficient = []
+        for claim in split_claim_blocks(blocks):
+            try:
+                validate_human_answer([claim], expected_language=expected_language, allow_bibliography=allow_bibliography)
+                if not claim["source_ids"]:
+                    insufficient.append(claim)
+                    continue
+                validate_scientific_grounding([claim], available_sources)
+            except LLMGenerationError as exc:
+                rejected.append(exc)
+                record_stage("claim_validation", status="rejected", error=type(exc).__name__)
+            else:
+                candidates.append(claim)
+
+        verified = []
+        if candidates:
+            verdicts = await self.claim_verifier.verify(candidates, available_sources)
+            if len(verdicts) != len(candidates):
+                raise LLMGenerationError("Проверка утверждений вернула неполный результат")
+            source_by_id = {s["source_id"]: s for s in available_sources}
+            for claim, verdict in zip(candidates, verdicts):
+                if not verdict.supported:
+                    rejected.append(ScientificGroundingError("Смысл утверждения не подтверждён указанными доказательствами"))
+                    continue
+                # Check numbers/objects again using the short quotations actually
+                # selected as proof, not another fact elsewhere in the source.
+                quotes_by_id = {}
+                for evidence in verdict.evidence:
+                    quotes_by_id.setdefault(evidence["source_id"], []).append(evidence["quote"])
+                anchored = [{**source_by_id[sid], "quote": "\n".join(quotes)} for sid, quotes in quotes_by_id.items()]
+                accepted = {**claim, "source_ids": verdict.source_ids}
+                try:
+                    if not anchored or not accepted["source_ids"]:
+                        raise ScientificGroundingError("Утверждение не имеет проверенной цитаты")
+                    validate_scientific_grounding([accepted], anchored)
+                except ScientificGroundingError as exc:
+                    rejected.append(exc)
+                else:
+                    verified.append(accepted)
+        if verified:
+            if rejected or insufficient:
+                warning = ("Часть утверждений не подтверждена найденными цитатами и не включена в ответ."
+                           if expected_language == "ru" else
+                           "Some claims were not supported by the retrieved quotations and have been omitted.")
+                verified.append({"text": warning, "source_ids": []})
+            record_stage("answer_validation", status="partial" if rejected else "accepted",
+                verified_count=sum(bool(b["source_ids"]) for b in verified), rejected_count=len(rejected),
+                cited_source_ids=sorted({s for b in verified for s in b["source_ids"]}))
+            return verified
+        if rejected:
+            raise rejected[0]
+        # Preserve a legitimate inability to answer; never attach fabricated
+        # citations or send an empty batch to the verification model.
+        answer = ("По найденным фрагментам не удалось подтвердить ответ на этот вопрос. Уточните интересующий результат или раздел."
+                  if expected_language == "ru" else
+                  "The selected passages do not establish an answer to this question. Specify the result or section you are interested in.")
+        return [{"text": answer, "source_ids": []}]
+
+    @staticmethod
+    def _parse_candidate_blocks(raw_answer, allowed_source_ids):
+        """One malformed block must not erase unrelated valid blocks."""
+        try:
+            payload = json.loads(_strip_optional_json_fence(raw_answer))
+        except (ValueError, TypeError) as exc:
+            raise LLMGenerationError("Модель вернула ответ не в структурированном JSON-формате") from exc
+        if not isinstance(payload, dict) or set(payload) != {"blocks"} or not isinstance(payload["blocks"], list) or not 1 <= len(payload["blocks"]) <= 30:
+            raise LLMGenerationError("Модель вернула некорректный список блоков ответа")
+        blocks, errors = [], []
+        for raw_block in payload["blocks"]:
+            try:
+                blocks.extend(parse_structured_rag_answer(json.dumps({"blocks": [raw_block]}), allowed_source_ids=allowed_source_ids))
+            except LLMGenerationError as exc:
+                errors.append(exc)
+        if sum(len(b["text"]) for b in blocks) > 10000:
+            raise LLMGenerationError("Ответ превышает допустимую длину")
+        return blocks, errors
 
     @staticmethod
     def _build_retry_prompt(prompt: str, error: LLMGenerationError, *, expected_language: str = "ru") -> str:

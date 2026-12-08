@@ -53,8 +53,9 @@ app.include_router(search.router, prefix="/api/v1", dependencies=[Depends(enforc
 
 @app.exception_handler(RequestValidationError)
 async def safe_validation_error(request, exc):
-    if request.url.path == '/api/ai-settings' or request.url.path.startswith('/api/ai-settings/'):
-        # Pydantic's default error body can include the rejected API key.
+    if (request.url.path == '/api/ai-settings' or request.url.path.startswith('/api/ai-settings/')
+            or request.url.path.rstrip('/') == '/api/users'):
+        # Validation errors must not echo API keys or submitted passwords.
         return JSONResponse(status_code=422, content={'detail': [
             {key: error[key] for key in ('type', 'loc', 'msg')} for error in exc.errors()
         ]})

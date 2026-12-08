@@ -121,7 +121,7 @@ async def test_api_errors_do_not_fallback(monkeypatch, sync, status, error):
             provider.generate_sync("question", system_prompt="rules")
         else:
             await provider.generate("question", system_prompt="rules")
-    assert len(calls) == 1
+    assert len(calls) == (2 if status == 503 else 1)
     assert calls[0].url.host == "provider.test"
 
 

@@ -13,12 +13,16 @@ from app.api.publication_imports import router as publication_imports_router
 from app.api.publications import router as publications_router
 from app.api.source_files import router as source_files_router
 from app.api.topics import router as topics_router
+from app.api.users import router as users_router
+from app.api.profile import router as profile_router
 
 
 api_router = APIRouter(prefix="/api", dependencies=[Depends(enforce_api_access), Depends(personal_ai_account)])
 
 api_router.include_router(authors_router)
 api_router.include_router(ai_settings_router)
+api_router.include_router(users_router)
+api_router.include_router(profile_router)
 api_router.include_router(laboratories_router)
 api_router.include_router(topics_router)
 api_router.include_router(keywords_router)

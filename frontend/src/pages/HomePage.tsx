@@ -14,6 +14,7 @@ import {
 const cards = [
   { title: "Публикации", icon: <DocumentIcon />, to: "/admin/publications" },
   { title: "Настройки ИИ", icon: <ClipboardIcon />, to: "/admin/ai-settings" },
+  { title: "Пользователи", icon: <UserIcon />, to: "/admin/users" },
   { title: "Лаборатории", icon: <LaboratoryIcon />, to: "/admin/laboratories" },
   { title: "Файлы", icon: <FolderIcon />, to: "/admin/files" },
   { title: "Авторы", icon: <UserIcon />, to: "/admin/authors" },

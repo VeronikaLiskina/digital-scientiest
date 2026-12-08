@@ -169,6 +169,8 @@ async def test_content_question_with_missing_document_does_not_search_other_publ
     assert response.status_code == 200, response.text
     assert response.json()["answer_origin"] == "internal"
     assert response.json()["sources"] == []
+    assert "не найден" in response.json()["answer"].casefold()
+    assert "недостаточно информации" not in response.json()["answer"].casefold()
 
 
 async def test_content_retrieval_keeps_actual_document_ids_and_resets_on_new_topic(client, monkeypatch, tmp_path):
@@ -189,6 +191,11 @@ async def test_content_retrieval_keeps_actual_document_ids_and_resets_on_new_top
     class RewriteOnly:
         async def rewrite_followup_query(self, question, context):
             return question
+
+        async def generate_answer(self, prompt, **kwargs):
+            # Scoped reading now reaches generation even when ranked retrieval
+            # returns nothing. This test exercises selection, not model quality.
+            return '{"blocks":[{"kind":"insufficient","text":"Найденные материалы не описывают использованные методы.","source_ids":[]}]}'
 
     monkeypatch.setattr(assistant, "get_embedding_service", lambda: object())
     monkeypatch.setattr(assistant, "LocalLLMService", RewriteOnly)
