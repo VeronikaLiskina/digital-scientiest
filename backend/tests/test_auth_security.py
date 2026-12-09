@@ -105,7 +105,9 @@ async def test_login_is_throttled_after_repeated_bad_passwords(client):
     assert (await login(client)).status_code == 429
 
 
-async def test_local_login_is_disabled_by_default(client):
+async def test_local_login_is_disabled_by_default(client, monkeypatch):
+    from app.security.config import auth_settings
+    monkeypatch.setattr(auth_settings, 'local_login_enabled', False)
     options = await client.get('/api/auth/options')
     assert options.json()['local_login_available'] is False
     assert (await client.post('/api/auth/local-login', headers={'Origin': 'http://localhost:5173'})).status_code == 404

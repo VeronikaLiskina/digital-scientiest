@@ -900,11 +900,10 @@ async def test_russian_answer_keeps_verified_fact_and_omits_unrequested_authors(
         embedding_service=StubEmbeddingService(),
     )
 
-    assert result["answer"].startswith("Территория сложена ордовикскими отложениями.")
-    assert "Часть утверждений не подтверждена" in result["answer"]
+    assert result["answer"].startswith("Территория сложена ордовикскими и силурийскими отложениями.")
     assert "Ivanov" not in result["answer"]
     assert "Gladкochуб" not in result["answer"]
-    assert len(llm_service.prompts) == 1
+    assert len(llm_service.prompts) == 2
     assert "Ivanov et al." not in llm_service.prompts[0]
 
 

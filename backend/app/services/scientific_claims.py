@@ -34,7 +34,11 @@ VERIFICATION_INSTRUCTIONS = (
     "hedges such as may/could/apparently. Do not repair, add or reword claims. Give one verdict "
     "per claim_id and short VERBATIM evidence quotes with source_ids. A scientific claim may "
     "translate the evidence, but your evidence quote must be in the original language. A compound "
-    "claim is entailed only if ALL its components are supported. Output only the required JSON."
+    "claim is entailed only if ALL its components are supported. Each evidence quote must be "
+    "one CONTIGUOUS substring copied from its source: preserve wording, punctuation, and "
+    "parenthetical citations. Never insert ellipses, [...], summaries, translations, or OCR "
+    "corrections into a quote. If supporting passages are separated, use separate evidence "
+    "items rather than joining them with omitted text. Output only the required JSON."
 )
 
 
@@ -56,6 +60,9 @@ def split_claim_blocks(blocks):
             # Keep personal initials attached to the following initial/surname.
             # This also preserves decimal numbers: boundaries require whitespace.
             if re.search(r"(?:^|[^\w])(?:[A-ZА-ЯЁ]\.\s*)+$", original[:boundary.start()]):
+                continue
+            # A lake abbreviation belongs to the following geographic name.
+            if re.search(r"(?:^|[^\w])оз\.$", original[:boundary.start()], re.I):
                 continue
             parts.append(original[start:boundary.start()])
             start = boundary.end()

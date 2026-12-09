@@ -29,6 +29,18 @@ class _CandidateAnswerFormatError(LLMGenerationError):
     """The returned answer text failed local JSON/block validation."""
 
 
+class _PartialAnswerError(ScientificGroundingError):
+    """Request a single repair while retaining already validated blocks."""
+
+    def __init__(self, blocks: list[dict[str, Any]]) -> None:
+        super().__init__(
+            "Most claims were rejected. Rebuild the answer from the supplied passages: "
+            "use short, atomic claims that closely paraphrase the cited evidence, "
+            "preserve uncertainty, and omit unsupported details."
+        )
+        self.blocks = blocks
+
+
 def build_answer_sources(chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
         {
@@ -89,6 +101,7 @@ class AssistantGenerationService:
         }
 
         first_answer_abstained = False
+        preserved_blocks = None
         try:
             answer_blocks = await self._generate_and_validate(
                 prompt,
@@ -96,6 +109,7 @@ class AssistantGenerationService:
                 allowed_source_ids=allowed_source_ids,
                 allow_bibliography=allow_bibliography,
                 available_sources=available_sources,
+                repair_severely_partial=True,
             )
             if allowed_source_ids and not any(block["source_ids"] for block in answer_blocks):
                 first_answer_abstained = True
@@ -111,6 +125,8 @@ class AssistantGenerationService:
                     "Не добавляй неподтверждённые факты"
                 )
         except LLMGenerationError as first_exc:
+            if isinstance(first_exc, _PartialAnswerError):
+                preserved_blocks = first_exc.blocks
             record_stage("answer_validation", attempt=1, status="rejected", error=type(first_exc).__name__)
             logger.warning(
                 "Structured assistant answer rejected on first attempt: %s",
@@ -127,7 +143,9 @@ class AssistantGenerationService:
                 )
             except LLMGenerationError as second_exc:
                 record_stage("answer_validation", attempt=2, status="rejected", error=type(second_exc).__name__)
-                if (isinstance(second_exc, ScientificGroundingError)
+                if preserved_blocks and isinstance(second_exc, (ScientificGroundingError, _CandidateAnswerFormatError)):
+                    answer_blocks = preserved_blocks
+                elif (isinstance(second_exc, ScientificGroundingError)
                         or first_answer_abstained and isinstance(second_exc, _CandidateAnswerFormatError)):
                     record_stage("generation_outcome", reason="model_insufficient_evidence"
                                  if first_answer_abstained else "scientific_validation_failed")
@@ -137,19 +155,24 @@ class AssistantGenerationService:
                     return {"question": question, "answer": answer, "sources": [],
                             "answer_blocks": [{"text": answer, "source_ids": []}],
                             "answer_origin": "internal", "catalog": None}
-                activate = getattr(self.llm_service, "activate_fallback", None)
-                if activate and activate():
-                    logger.warning("API answer failed validation; retrying with local reserve")
-                    return await self.generate(
-                        question=question, expected_language=expected_language,
-                        chunks=chunks, conversation=conversation, detail_percent=detail_percent,
+                else:
+                    activate = getattr(self.llm_service, "activate_fallback", None)
+                    if activate and activate():
+                        logger.warning("API answer failed validation; retrying with local reserve")
+                        return await self.generate(
+                            question=question, expected_language=expected_language,
+                            chunks=chunks, conversation=conversation, detail_percent=detail_percent,
+                        )
+                    logger.error(
+                        "Structured assistant answer rejected on second attempt: %s; "
+                        "refusing to return an answer without precise inline citations",
+                        second_exc,
                     )
-                logger.error(
-                    "Structured assistant answer rejected on second attempt: %s; "
-                    "refusing to return an answer without precise inline citations",
-                    second_exc,
-                )
-                raise second_exc from first_exc
+                    raise second_exc from first_exc
+
+        if preserved_blocks and sum(bool(b["source_ids"]) for b in answer_blocks) < sum(
+                bool(b["source_ids"]) for b in preserved_blocks):
+            answer_blocks = preserved_blocks
 
         source_by_id = {
             source["source_id"]: source
@@ -184,6 +207,7 @@ class AssistantGenerationService:
         allowed_source_ids: set[str],
         allow_bibliography: bool,
         available_sources: list[dict[str, Any]],
+        repair_severely_partial: bool = False,
     ) -> list[dict[str, Any]]:
         raw_answer = await self.llm_service.generate_answer(
             prompt,
@@ -194,7 +218,12 @@ class AssistantGenerationService:
         blocks, structural_errors = self._parse_candidate_blocks(raw_answer, allowed_source_ids)
         candidates, rejected = [], list(structural_errors)
         insufficient = []
-        for claim in split_claim_blocks(blocks):
+        try:
+            claims = split_claim_blocks(blocks)
+        except LLMGenerationError as exc:
+            # The atomic claim budget is a local answer-format constraint.
+            raise _CandidateAnswerFormatError(str(exc)) from exc
+        for claim in claims:
             try:
                 validate_human_answer([claim], expected_language=expected_language, allow_bibliography=allow_bibliography)
                 if not claim["source_ids"]:
@@ -202,8 +231,13 @@ class AssistantGenerationService:
                     continue
                 validate_scientific_grounding([claim], available_sources)
             except LLMGenerationError as exc:
-                rejected.append(exc)
-                record_stage("claim_validation", status="rejected", error=type(exc).__name__)
+                # Only locally detected candidate defects may fall back to a
+                # previously verified partial answer. Provider/verifier errors
+                # occur outside this handler and retain their original types.
+                rejected.append(exc if isinstance(exc, ScientificGroundingError)
+                                else _CandidateAnswerFormatError(str(exc)))
+                record_stage("claim_validation", status="rejected", error=type(exc).__name__,
+                             reason=str(exc), phase="candidate")
             else:
                 candidates.append(claim)
 
@@ -230,6 +264,8 @@ class AssistantGenerationService:
                     validate_scientific_grounding([accepted], anchored)
                 except ScientificGroundingError as exc:
                     rejected.append(exc)
+                    record_stage("claim_validation", status="rejected", error=type(exc).__name__,
+                                 reason=str(exc), phase="anchored_evidence")
                 else:
                     verified.append(accepted)
         if verified:
@@ -241,6 +277,8 @@ class AssistantGenerationService:
             record_stage("answer_validation", status="partial" if rejected else "accepted",
                 verified_count=sum(bool(b["source_ids"]) for b in verified), rejected_count=len(rejected),
                 cited_source_ids=sorted({s for b in verified for s in b["source_ids"]}))
+            if repair_severely_partial and len(rejected) > sum(bool(b["source_ids"]) for b in verified):
+                raise _PartialAnswerError(verified)
             return verified
         if rejected:
             raise rejected[0]

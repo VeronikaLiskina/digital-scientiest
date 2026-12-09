@@ -335,16 +335,16 @@ async def test_foreign_language_evidence_is_verified_even_with_two_initial_match
     assert result[0]["chunk_id"] == 1
 
 
-async def test_irrelevant_foreign_language_tail_does_not_translate_strong_retrieval():
-    """Foreign noise must not add another API/search round or replace the scoring query."""
+async def test_monolingual_noise_does_not_translate_strong_retrieval():
+    """Strong monolingual retrieval needs no additional translation round."""
     question = "What is the crystallization age of the Kuvibas hematite deposit?"
     chunks = [
         {"chunk_id": 1, "publication_id": 58, "publication_title": "Kuvibas hematite deposit",
          "similarity": .94, "text": "The Kuvibas hematite deposit has a crystallization age of 357.1 Ma."},
         {"chunk_id": 2, "publication_id": 58, "publication_title": "Kuvibas hematite deposit",
          "similarity": .92, "text": "The crystallization age of the Kuvibas hematite deposit was measured using Sm-Nd dating."},
-        {"chunk_id": 3, "publication_id": 9, "publication_title": "Песчаники",
-         "similarity": .60, "text": "Песчаники содержат кварц и полевые шпаты."},
+        {"chunk_id": 3, "publication_id": 9, "publication_title": "Sandstones",
+         "similarity": .60, "text": "Sandstones contain quartz and feldspar."},
     ]
     searches, translations = [], []
 
@@ -369,3 +369,41 @@ async def test_irrelevant_foreign_language_tail_does_not_translate_strong_retrie
     assert [row["chunk_id"] for row in result] == [1, 2]
     assert searches == [question]
     assert translations == []
+
+
+async def test_translation_recovers_foreign_evidence_removed_by_initial_gate():
+    question = "Каков возраст Мурунского массива?"
+    translated = "What is the age of the Murun complex?"
+    russian = [
+        {"chunk_id": i, "publication_id": i, "similarity": .92,
+         "text": "Мурунский массив: возраст изучен по изотопным данным."}
+        for i in (1, 2)
+    ]
+    english = {"chunk_id": 3, "publication_id": 48, "similarity": .90,
+               "text": "The Malyy Murun igneous complex formed at 137 to 128 Ma."}
+    queries, translations = [], []
+
+    class Repository:
+        async def search_chunks(self, **kwargs):
+            query = kwargs["query_text"]
+            queries.append(query)
+            return [english] if query == translated else [*russian, english]
+
+    class Reranker:
+        def rerank(self, query, candidates, *, limit):
+            return [{**c, "reranker_score": .95} for c in candidates]
+
+    async def translate(query, *, source_language):
+        translations.append(query)
+        return translated
+
+    service = AssistantRetrievalService(repository=Repository(),
+        embedding_service=SimpleNamespace(model_name="test", embed_query=lambda _: [.1]),
+        reranker_factory=Reranker, query_translator=translate)
+    service._apply_relevance_gate = lambda query, chunks, **kwargs: (
+        [c for c in chunks if c["chunk_id"] != 3] if query == question else chunks
+    )
+    result = await service.retrieve(question=question, source_language="ru", limit=5, min_similarity=.55)
+    assert translations == [question]
+    assert queries == [question, translated]
+    assert 3 in [row["chunk_id"] for row in result]
