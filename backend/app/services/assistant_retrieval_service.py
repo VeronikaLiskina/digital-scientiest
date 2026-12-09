@@ -14,6 +14,7 @@ from app.services.assistant_diagnostics import record_stage, text_identity
 from app.services.llm.base import LocalLLMError
 from app.services.reranker_service import RerankerService
 from app.services.source_relevance import (
+    build_topic_overview_query,
     diversify_chunks_by_publication,
     filter_relevant_sources,
     is_cross_language_pair,
@@ -162,6 +163,9 @@ class AssistantRetrievalService:
         return selected
 
     async def _rerank(self, reranker, question, candidates, limit):
+        # Broad one-topic instructions can score poorly as questions despite
+        # relevant evidence. Score the same topic once without request wording.
+        question = build_topic_overview_query(question) or question
         if hasattr(reranker, "rerank_with_diagnostics"):
             ranked, scored = await asyncio.to_thread(reranker.rerank_with_diagnostics, question, candidates, limit=limit)
             scores = [{"chunk_id": c["chunk_id"], "score": round(float(c["reranker_score"]), 6),

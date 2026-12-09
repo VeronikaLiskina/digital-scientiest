@@ -43,7 +43,7 @@ DOCUMENT_NOUN = (
     r"publications?|papers?|articles?|studies|books?|reviews?|collections?|"
     r"proceedings|documents?|reports?|patents?)"
 )
-TITLE_LOOKUP_ACTION = r"(?:найди(?:те)?|покажи(?:те)?|открой(?:те)?|есть\s+ли|ищу|find|show|open)"
+TITLE_LOOKUP_ACTION = r"(?:найди(?:те)?|покажи(?:те)?|открой(?:те)?|выдай(?:те)?|дай(?:те)?|выведи(?:те)?|предоставь(?:те)?|есть\s+ли|ищу|find|show|open)"
 TITLE_MARKER = r"(?:(?:с\s+названием|под\s+названием|по\s+названию|called|titled)\s+)?"
 TITLE_LOOKUP_PREFIX = re.compile(
     rf"^(?:{TITLE_LOOKUP_ACTION}\s+)?(?:(?:мне|me|the|a)\s+)*"
@@ -83,6 +83,12 @@ def extract_document_reference(question: str) -> DocumentReference | None:
     prefix = text[:quoted.start()].lstrip()
     suffix = text[quoted.end():].strip(" ,;:?.!")
     title = next(value for value in quoted.groups() if value is not None).strip()
+    # Quotes after a topical connector name the search subject, not a document.
+    # Keep exact references such as 'в статье «Название»' scoped to that title.
+    if re.search(rf"\b{DOCUMENT_NOUN}\b", prefix) and re.search(
+        r"\b(?:по(?:\s+теме)?|на\s+тему|о|об|про|about|on)\s+$", prefix,
+    ):
+        return None
     if not suffix and (TITLE_LOOKUP_PREFIX.fullmatch(prefix) or TITLE_DESCRIPTION_PREFIX.fullmatch(prefix)):
         return DocumentReference(title, catalog_request=True)
     # Content questions need retrieval within the selected document, rather
@@ -123,9 +129,9 @@ TYPE_LABELS = {
 }
 NOUN = rf"(?:материалы\s+конференци\w*|статьям|{DOCUMENT_NOUN})"
 LOOKUP = re.compile(
-    rf"^(?:(?:покажи(?:те)?|найди(?:те)?|подбери(?:те)?|перечисли(?:те)?|список|каталог|какие|сколько|есть\s+ли)\s+"
+    rf"^(?:(?:покажи(?:те)?|найди(?:те)?|подбери(?:те)?|перечисли(?:те)?|выдай(?:те)?|дай(?:те)?|выведи(?:те)?|предоставь(?:те)?|список|подборка|каталог|какие|сколько|есть\s+ли)\s+"
     rf"(?:(?:мне|все|научные|загруженные|в\s+(?:базе(?:\s+данных)?|каталоге|системе))\s+)*|в\s+каких\s+|"
-    rf"(?:find|show|list|select|how\s+many|which|what)\s+(?:(?:me|all|scientific)\s+)*)?(?P<noun>{NOUN})\b"
+    rf"(?:find|show|list|select|how\s+many|which|what)\s+(?:(?:me|all|scientific)\s+)*)?(?:(?:список|подборк[ау])\s+)?(?P<noun>{NOUN})\b"
 )
 TOKEN = re.compile(r"[a-zа-я0-9]+", re.I)
 STOPWORDS = {"и", "или", "о", "об", "по", "про", "в", "во", "на", "с", "со", "из", "для", "к", "от", "the", "of", "and", "on", "in"}
@@ -136,8 +142,11 @@ def _normalize_lookup(question: str) -> str:
     text = re.sub(r"^(?:можешь|можете)(?:\s+ли)?\s+", "", text)
     text = re.sub(r"^(?:can|could)\s+you\s+", "", text)
     text = re.sub(r"\b(?:пожалуйста|please)\b[,]?", "", text).strip(" ,")
-    text = re.sub(r"^(подобрать|найти|показать|перечислить)\b", lambda m: {
+    text = re.sub(r"^(?:(?:я\s+)?хочу\s+|(?:мне|нам)\s+(?:нужны|нужна|нужен|нужно|требуются)\s+)", "", text)
+    text = re.sub(r"^какие\s+есть\s+", "какие ", text)
+    text = re.sub(r"^(подобрать|найти|показать|перечислить|выдать|дать|вывести|предоставить)\b", lambda m: {
         "подобрать": "подбери", "найти": "найди", "показать": "покажи", "перечислить": "перечисли",
+        "выдать": "выдай", "дать": "дай", "вывести": "выведи", "предоставить": "предоставь",
     }[m[1]], text)
     return " ".join(text.replace(",", " ").split())
 
@@ -221,7 +230,7 @@ def _parse_search(text: str, original: str, *, initial: PublicationSearch | None
         names = tuple(name + "." if re.search(r"\b[а-яa-z]\.[а-яa-z]$", name) else name for name in names)
         filters = replace(filters, author=names[0] if len(names) == 1 else "", authors=names if len(names) > 1 else ())
         rest = rest[:author.start()] + " " + rest[author.end():]
-    rest = re.sub(r"\b(?:в\s+(?:системе|базе(?:\s+данных)?|каталоге)|есть|имеются|находятся|загружены)\b", " ", rest)
+    rest = re.sub(r"\b(?:(?:в|из)\s+(?:систем[еы]|баз[еы](?:\s+(?:данных|знаний))?|каталог[еа]|б[дз])|есть|имеются|находятся|загружены)\b", " ", rest)
     rest = " ".join(rest.split()).strip(" ,;")
     topic = re.match(r"^(?:по\s+(?:теме\s+)?|на\s+тему\s+|о\s+|об\s+|про\s+|about\s+|on\s+|посвящен\w*\s+|(?:где\s+)?упомина\w*\s+|с\s+ключев\w*\s+слов\w*\s+)(.+)$", rest)
     if topic:

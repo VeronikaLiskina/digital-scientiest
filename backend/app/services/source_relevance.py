@@ -11,6 +11,16 @@ from app.services.scientific_query_expansion import (
 
 
 TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9]+")
+# Keep explicitly recognized short scientific identifiers without admitting all
+# short words. Treat the isotope pair as one token, rather than unrelated U/Pb.
+SHORT_SCIENTIFIC_TOKENS = {"mis"}
+URANIUM_LEAD_SYSTEM_RE = re.compile(r"\bU\s*[-–—]\s*Pb\b", re.IGNORECASE)
+ANSWER_INSTRUCTION_WRAPPER_RE = re.compile(
+    r"\bмож(?:ешь|ете)\s+(?:(?:мне|нам)\s+)?"
+    r"(?=(?:рассказать|объяснить|описать|пояснить)\b)"
+    r"|\bпо\s+(?:статьям|публикациям)\s+из\s+базы\b",
+    re.IGNORECASE,
+)
 FIGURE_OR_TABLE_CAPTION_RE = re.compile(
     r"^\s*(?:рис(?:\.|унок\b)|fig(?:\.|ure\b)|табл(?:\.|ица\b)|table\b)",
     re.IGNORECASE,
@@ -79,6 +89,14 @@ STOPWORDS = {
     "зачем",
     "это",
     "такой",
+    # Answer instructions describe presentation, not the scientific subject.
+    "рассказать",
+    "объяснить",
+    "описать",
+    "пояснить",
+    "подробно",
+    "кратко",
+    "пожалуйста",
     "the",
     "a",
     "an",
@@ -168,17 +186,42 @@ def _normalize_token(token: str) -> str:
 
 
 def extract_relevance_tokens(text: str) -> set[str]:
-    tokens: set[str] = set()
+    # Strip only explicit request wrappers: ordinary scientific statements may
+    # legitimately contain modal verbs or discuss a database/article itself.
+    text = ANSWER_INSTRUCTION_WRAPPER_RE.sub(" ", text)
+    tokens: set[str] = {"u-pb"} if URANIUM_LEAD_SYSTEM_RE.search(text) else set()
 
     for raw_token in TOKEN_RE.findall(text):
         token = _normalize_token(raw_token)
 
-        if len(token) < 4 or token in STOPWORDS:
+        if token in STOPWORDS or (len(token) < 4 and token not in SHORT_SCIENTIFIC_TOKENS):
             continue
 
         tokens.add(token)
 
     return tokens
+
+
+def build_topic_overview_query(question: str) -> str | None:
+    """Return a bare topic only for an explicit, unqualified overview request."""
+    prepared = ANSWER_INSTRUCTION_WRAPPER_RE.sub(" ", question).strip()
+    match = re.fullmatch(
+        r"(?:(?:пожалуйста|подробно|кратко|please)[,\s]+)*"
+        r"(?:"
+        r"(?:расскажи(?:те)?|рассказать|объясни(?:те)?|объяснить|"
+        r"опиши(?:те)?|описать|поясни(?:те)?|пояснить)\s+"
+        r"(?:(?:мне|нам)\s+)?(?:об?\s+)?"
+        r"|(?:(?:tell(?:\s+me)?|talk)\s+about|explain|describe)\s+"
+        r")([A-Za-zА-Яа-яЁё]+)[.!?\s]*",
+        prepared,
+        re.IGNORECASE,
+    )
+    if match is None:
+        return None
+    topic = match.group(1)
+    # A single surface word also prevents silently losing conditions, dates,
+    # negation or a second scientific object from a composite question.
+    return topic if len(extract_relevance_tokens(topic)) == 1 else None
 
 
 def build_entity_intent_reranker_query(question: str) -> tuple[str, str] | None:

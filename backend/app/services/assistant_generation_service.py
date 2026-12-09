@@ -25,6 +25,10 @@ from app.services.scientific_claims import create_claim_verifier, split_claim_bl
 logger = logging.getLogger(__name__)
 
 
+class _CandidateAnswerFormatError(LLMGenerationError):
+    """The returned answer text failed local JSON/block validation."""
+
+
 def build_answer_sources(chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
         {
@@ -84,6 +88,7 @@ class AssistantGenerationService:
             for source in available_sources
         }
 
+        first_answer_abstained = False
         try:
             answer_blocks = await self._generate_and_validate(
                 prompt,
@@ -92,6 +97,19 @@ class AssistantGenerationService:
                 allow_bibliography=allow_bibliography,
                 available_sources=available_sources,
             )
+            if allowed_source_ids and not any(block["source_ids"] for block in answer_blocks):
+                first_answer_abstained = True
+                # Abstention can be premature, especially for broad questions.
+                # Give it the same bounded repair pass as a malformed answer;
+                # the second answer still passes every evidence check below.
+                raise ScientificGroundingError(
+                    "Первый ответ не содержит подтверждённых фактов. Перед отказом "
+                    "повторно проверь все переданные фрагменты на сведения, прямо "
+                    "отвечающие на вопрос. Если подтверждена только часть ответа, "
+                    "раскрой её и обозначь конкретные пробелы. Если подтверждений "
+                    "действительно нет, сохрани kind=insufficient и source_ids=[]. "
+                    "Не добавляй неподтверждённые факты"
+                )
         except LLMGenerationError as first_exc:
             record_stage("answer_validation", attempt=1, status="rejected", error=type(first_exc).__name__)
             logger.warning(
@@ -109,8 +127,10 @@ class AssistantGenerationService:
                 )
             except LLMGenerationError as second_exc:
                 record_stage("answer_validation", attempt=2, status="rejected", error=type(second_exc).__name__)
-                if isinstance(second_exc, ScientificGroundingError):
-                    record_stage("generation_outcome", reason="scientific_validation_failed")
+                if (isinstance(second_exc, ScientificGroundingError)
+                        or first_answer_abstained and isinstance(second_exc, _CandidateAnswerFormatError)):
+                    record_stage("generation_outcome", reason="model_insufficient_evidence"
+                                 if first_answer_abstained else "scientific_validation_failed")
                     answer = ("Не удалось подтвердить вывод по найденным фрагментам. Уточните вопрос или проверьте исходную статью."
                               if expected_language == "ru" else
                               "The retrieved evidence does not establish this conclusion. Please clarify the question or check the original paper.")
@@ -237,17 +257,17 @@ class AssistantGenerationService:
         try:
             payload = json.loads(_strip_optional_json_fence(raw_answer))
         except (ValueError, TypeError) as exc:
-            raise LLMGenerationError("Модель вернула ответ не в структурированном JSON-формате") from exc
+            raise _CandidateAnswerFormatError("Модель вернула ответ не в структурированном JSON-формате") from exc
         if not isinstance(payload, dict) or set(payload) != {"blocks"} or not isinstance(payload["blocks"], list) or not 1 <= len(payload["blocks"]) <= 30:
-            raise LLMGenerationError("Модель вернула некорректный список блоков ответа")
+            raise _CandidateAnswerFormatError("Модель вернула некорректный список блоков ответа")
         blocks, errors = [], []
         for raw_block in payload["blocks"]:
             try:
                 blocks.extend(parse_structured_rag_answer(json.dumps({"blocks": [raw_block]}), allowed_source_ids=allowed_source_ids))
             except LLMGenerationError as exc:
-                errors.append(exc)
+                errors.append(_CandidateAnswerFormatError(str(exc)))
         if sum(len(b["text"]) for b in blocks) > 10000:
-            raise LLMGenerationError("Ответ превышает допустимую длину")
+            raise _CandidateAnswerFormatError("Ответ превышает допустимую длину")
         return blocks, errors
 
     @staticmethod
