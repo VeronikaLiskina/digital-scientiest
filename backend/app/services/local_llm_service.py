@@ -1,4 +1,5 @@
 import json
+from copy import deepcopy
 import re
 
 from app.services.llm.base import (
@@ -161,13 +162,24 @@ class LocalLLMService:
         *,
         expected_language: str = "ru",
         structured_output: bool = False,
+        allowed_source_ids: set[str] | None = None,
     ) -> str:
+        schema = RAG_ANSWER_JSON_SCHEMA
+        if structured_output and allowed_source_ids is not None:
+            schema = deepcopy(schema)
+            fields = schema["properties"]["blocks"]["items"]["properties"]
+            fields["text"]["maxLength"] = 5000
+            fields["source_ids"]["maxItems"] = 3
+            if allowed_source_ids:
+                fields["source_ids"]["items"]["enum"] = sorted(allowed_source_ids)
+            else:
+                fields["source_ids"]["maxItems"] = 0
         return await self._generate_with_system_prompt(
             prompt,
             RAG_SYSTEM_PROMPT,
             expected_language=expected_language,
             response_format=(
-                RAG_ANSWER_JSON_SCHEMA if structured_output else None
+                schema if structured_output else None
             ),
         )
 

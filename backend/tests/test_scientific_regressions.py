@@ -46,10 +46,14 @@ async def test_real_corpus_quotes_and_semantic_verdict_contract(case):
     class ControlledModel:
         async def generate(self, prompt, **kwargs):
             request = json.loads(prompt)
-            assert request["sources"][case["source"]["source_id"]]["quote"] == case["source"]["quote"]
+            evidence = request["sources"][case["source"]["source_id"]]["evidence"]
+            assert evidence
+            for item in evidence:
+                assert item["quote"] == case["source"]["quote"][item["start"]:item["end"]]
+                assert item["source_id"] == case["source"]["source_id"]
             return json.dumps({"verdicts": [
                 {"claim_id": c["claim_id"], "verdict": "entailment" if i == 0 else "contradiction",
-                 "evidence": [{"source_id": case["source"]["source_id"], "quote": case["source"]["quote"]}]}
+                 "evidence_ids": [item["evidence_id"] for item in evidence]}
                 for i, c in enumerate(request["claims"])
             ]})
 

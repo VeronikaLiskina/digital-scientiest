@@ -1,0 +1,1117 @@
+{
+  "version": "scientific-baseline-v1",
+  "created_on": "2026-12-15",
+  "scope": "Initial eight difficult scientific cases plus one negative control; expand toward 50 in a later version.",
+  "review_type": "AI-assisted atomic fact review against original PDFs; independent scientific expert review pending.",
+  "split_policy": "Retrospective document-disjoint development/validation partition. Previously examined cases; not a pristine unseen holdout. Do not tune production rules on validation.",
+  "cases": [
+    {
+      "id": "article-001-q2",
+      "split": "development",
+      "document_group": "publication-1",
+      "question": "В статье «Timing of Ore Mineralisation in Deposits of the Baikal-Muya Belt and the Barguzin-Vitim Super-Terrain (Transbaikalie)» какой возраст получен для минерализации Озёрного месторождения и почему авторы называют эту оценку предварительной? Ответь по материалам этой статьи и укажи источники. Кратко, до 180 слов.",
+      "answerable": true,
+      "allowed_publication_ids": [
+        1
+      ],
+      "expected_answer": "Для Oz-5, серицита во включениях пирита вкрапленных руд Озёрного, получен40Ar/39Ar возраст329±19млн лет. Плато составляют4из8ступеней, MSWD=1,7, вероятность согласия0,16. Из-за MSWD>1 и низкой вероятности согласия авторы считают возраст предварительным. Желательно назвать возраст и основной критерий осторожности; перечисление всех ступеней необязательно.",
+      "evidence": [
+        {
+          "id": "p14",
+          "publication_id": 1,
+          "source_file_id": 4,
+          "pdf_sha256": "0044dbee674621a88fe09b82985b0649c61a8798b1047fb3e8a479d4cc488e1f",
+          "page_number": 14,
+          "quote": "Minerals 2024, 14, 1158\n14 of 18\n \nFigure 14.\n40Ar/39Ar stepwise-heating diagrams: (a) Yubileinoe deposit; (b) Uryakh deposit;\n(c) Irokinda deposit; (d) Ozernoe deposit. Plateau segments used for the age calculation are shaded.\n4. Results\nEach of the four dated samples yielded a number of steps within their analytical\nuncertainties (plateau), with more than 50% of the released 39Ar (Figure 14a–d). Following\nour previous study [4], we interpret such plateaus as ages of pyrite-encapsulated sericite\ncrystallisation. A summary of the results is given in Table 1 and Figure 14. Namely, sample\nYb-47 (Yubileinoe deposit)—7 out of 9 steps give an age of 265 ± 33 Ma (MSWD = 0.31,\nprobability of fit 0.93); sample Y-520 (Uryakh deposit)—7 out of 10 steps give an age of\n284 ± 1.1 Ma (MSWD 0.025, probability of fit 0. 995); sample Ir-21 (Irokinda deposit)—6 out\nof 9 steps give an age of 276 ± 13 Ma (MSWD = 0.28, probability of fit 0.97); and sample\nOz-5 (Ozernoe deposit)—4 of 8 steps yield an age of 329 ± 19 Ma (MSWD = 1.7, probability\nof fit 0.16). This last sample is characterised by an MSWD greater than one and a low\nprobability of fit, so this age is only a preliminary estimate. The other three samples, from\nthree different deposits, give ages within the analytical uncertainties.\nTable 1. Characteristics of the Transbaikalian deposits.\nDeposits,\nTonnage\nNeoproterozoic\nHost Rocks\nMineral Assemblages\nType\nOre\nMineralisation\nAge, Ma\nMethod\nReference\nYubileinoe,\n25 tonn\nMetavolcanic\nQuartz vein (quartz,\ncarbonate/pyrite, galena, sphalerite,\nchalcopyrite, gold- silver tellurides,\nnative gold)\nAu\nVein-type\n265 ± 33\n40Ar/39Ar\n(This study)\nUryakh,\n10 tonnes\nTerrigenous\ncarbonate\nGranitoids\nGabbro\nQuartz vein and sulfide\ndisseminated mineralization (quartz,\ncarbonate/pyrite, galena, sphalerite,\nchalcopyrite, fahlores, scheelite,\ngoldsilver\ntellurides, native gold)\nAu\nVein-type\nVein-type\nVein-type\n275 ± 6\n281 ± 5\n284 ± 1\n40Ar/39Ar\nRb-Sr\n40Ar/39Ar\n[18]\n[18]\n(This study)\n",
+          "chunk_ids": [
+            6335
+          ],
+          "quote_kind": "native_pdf_text",
+          "page_text_sha256": "1d7b552c4ea6dc1ae47c52e3fe4220193e9b9881a5eb6232fc1aeaab3678f161",
+          "start": 0,
+          "end": 1984,
+          "review_method": "Read directly from original PDF page; no unit/OCR correction"
+        }
+      ],
+      "required_facts": [
+        {
+          "id": "ozernoe_age",
+          "text": "Возраст Озёрного — 329 ± 19 млн лет.",
+          "evidence_ids": [
+            "p14"
+          ],
+          "accepted_paraphrases": [
+            "329 ± 19 Ma"
+          ],
+          "forbidden_distortions": [
+            "Подмена месторождения или погрешности."
+          ],
+          "context_evidence_groups": [
+            [
+              6335
+            ]
+          ]
+        },
+        {
+          "id": "preliminary",
+          "text": "Оценка предварительная: MSWD > 1 и низкая вероятность согласия 0,16.",
+          "evidence_ids": [
+            "p14"
+          ],
+          "accepted_paraphrases": [
+            "MSWD=1,7; probability of fit=0.16"
+          ],
+          "forbidden_distortions": [
+            "Частичное переустановление возраста объявлено установленной причиной."
+          ],
+          "context_evidence_groups": [
+            [
+              6335
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "article-002-q1",
+      "split": "development",
+      "document_group": "publication-2",
+      "question": "В статье «WHAT IS THE AGE OF THE UDZHA PALEORIFT U-PB AGE OF DETRITAL ZIRCONS FROM UDZHA BASIN TERRIGENOUS SUCCESSION, NORTHERN SIBERIA.» какие датировки ограничивают время развития Уджинского палеорифта и какова оценка его максимальной продолжительности? Ответь по материалам этой статьи и укажи источники. Кратко, до 180 слов.",
+      "answerable": true,
+      "allowed_publication_ids": [
+        2
+      ],
+      "expected_answer": "Самые молодые детритовые цирконы дают максимальный возраст осадконакопления унгуохтахской свиты1459±16млн лет: накопление началось позже этой границы. Дайка1386±30млн лет, пересекающая уджинскую свиту, ограничивает окончание накопления. Продолжительность развития палеорифта оценена как менее73±46млн лет (кратко — не более примерно73млн лет), а не как точная длительность73млн лет и не более500млн лет.",
+      "evidence": [
+        {
+          "id": "p16",
+          "publication_id": 2,
+          "source_file_id": 5,
+          "pdf_sha256": "3e82b262f4ce42e4be55a94518f942b051a91d7f4e4b70c381bc2b8c84463703",
+          "page_number": 16,
+          "quote": "Вестник СПбГУ. Науки о Земле. 2022. Т. 67. Вып. 4\t\n563\nNeoproterozoic. The dominant source with this age is associated with active marginal and \ncollisional magmatism common in the northern part of the Siberian Craton in accordance \nwith the Neoproterozoic reconstructions of Rodinia (Li et al., 2008; Metelkin et al., 2015; \nVernikovsky et al., 2013).\n7. Conclusions\nAs a result of U-Pb dating of detrital zircons from Meso- and Neoproterozoic sand-\nstones and volcaniclastic rocks from the basin of the Udzha River and northwestern Ana-\nbar Shield region the following results were obtained. \nThe maximum depositional age of the Unguokhtakh Formation and the initiating \nof the  Udzha paleorift, according to the youngest detrital zircons age, was estimated as \n1459 ± 16 Ma. Combining with the age of dyke (1386 ± 30 Ma) that cross-cut rocks of \nthe Udzha Formation and constrain the upper limit of its deposition, the duration of the \nevolution of the  Udzha paleorift is estimated as less than 73 ± 46 Ma. \nThe  Udzha paleorift was an isolated sedimentary basin with local sources. The source \nage and configuration was distinct from that of other sedimentary basins of the northern \npart of the Siberian Platform. \nDuring the evolution of the  Udzha paleorift basin, a unique provenance with an age \nof 1850–1950 Ma associated with post-orogenic magmatism in the Khapchan collisional \nzone was identified. \nThe maximum depositional age at 564 Ma for Tomtor Formation was established. The \ndepositional gap between the Udzha and Tomtor formations is estimated as more than \n800 My. \nThe provenance with the source of ~700 Ma was dominated in the late Neoprotero-\nzoic on the entire northeastern margin of the Siberian Platform and is associated with \ncontinental arc magmatism on the northern margin of the Siberian platform. \nAcknowledgments\nThe Russian Science Foundation (project no. 19-77-10048) provided financial support \nfor this study. The Centre for X-ray Diffraction Studies of St Petersburg University provided \nadditional analytical support. The shared Research Facilities Center “Petrophysics, geome-\nchanics and paleomagnetism” of Sсhmidt Institute of Physics of the Earth RAS (Moscow) \nprovided cathodoluminescence images of zircons. We thank Alexander B. Kuzmichev for \nmineral separation and extraction zircon grains from the sample SM20-26. We also thank \nYuriy S. Biske and anonymous reviewer for constructive critiques that improved the accura-\ncy and clarity of the manuscript.\nReferences\nDonskaya, T. V. (2020). Assembly of the Siberian Craton: Constraints from Paleoproterozoic granitoids. \nPrecambrian Research, 348, 105869. https://doi.org/10.1016/j.precamres.2020.105869\nDonskaya, T. V. and Gladkochub, D. P. (2021). Post-collisional magmatism of 1.88–1.84 Ga in the southern \nSiberian Craton: An overview. Precambrian Research, 367, 106447. https://doi.org/10.1016/j.precam-\nres.2021.106447\n",
+          "chunk_ids": [
+            224,
+            234
+          ],
+          "quote_kind": "native_pdf_text",
+          "page_text_sha256": "edf3040775ff535ebd06a5783abb5500b179921e48e2640775186377c21a90a0",
+          "start": 0,
+          "end": 2923,
+          "review_method": "Read directly from original PDF page; no unit/OCR correction"
+        }
+      ],
+      "required_facts": [
+        {
+          "id": "start",
+          "text": "Молодые детритовые цирконы дают максимальный возраст начала накопления 1459 ± 16 млн лет.",
+          "evidence_ids": [
+            "p16"
+          ],
+          "accepted_paraphrases": [
+            "1459 ± 16 Ma; начало после этой границы"
+          ],
+          "forbidden_distortions": [
+            "Датировка объявлена точным моментом начала осадконакопления."
+          ],
+          "context_evidence_groups": [
+            [
+              224
+            ],
+            [
+              234
+            ]
+          ]
+        },
+        {
+          "id": "end",
+          "text": "Пересекающая уджинскую свиту дайка возрастом 1386 ± 30 млн лет ограничивает окончание накопления.",
+          "evidence_ids": [
+            "p16"
+          ],
+          "accepted_paraphrases": [
+            "1386 ± 30 Ma; возраст секущей дайки"
+          ],
+          "forbidden_distortions": [
+            "Датировка дайки приписана детритовым цирконам."
+          ],
+          "context_evidence_groups": [
+            [
+              224
+            ],
+            [
+              234
+            ]
+          ]
+        },
+        {
+          "id": "duration",
+          "text": "Максимальная продолжительность — менее/не более 73 ± 46 млн лет.",
+          "evidence_ids": [
+            "p16"
+          ],
+          "accepted_paraphrases": [
+            "less than 73 ± 46 Ma"
+          ],
+          "forbidden_distortions": [
+            "73 млн лет названы точной продолжительностью без ограничения и погрешности."
+          ],
+          "context_evidence_groups": [
+            [
+              224
+            ],
+            [
+              234
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "article-020-q2",
+      "split": "development",
+      "document_group": "publication-20",
+      "question": "В статье «Age of the coal accumulation in the Irkutsk Basin based on accessory zircon dating in the Azeisk deposit tonstein (LA-ICP-MS)*» чем различаются результаты обычной конкордии и алгоритма TuffZirc для образца J-16-55, сколько цирконов проанализировано и использовано и почему авторы выбрали TuffZirc для итоговой интерпретации? Ответь по материалам этой статьи и укажи источники. Кратко, до 180 слов.",
+      "answerable": true,
+      "allowed_publication_ids": [
+        20
+      ],
+      "expected_answer": "Проанализированы 110 зерен циркона; для расчета использованы 68. Конкордия дает 185,38±1,01 млн лет (MSWD=0,77), но разброс вдоль конкордии может отражать смешение возрастов и/или небольшую потерю радиогенного Pb, вследствие чего истинный возраст осадконакопления мог быть старше. TuffZirc выделяет крупнейшую согласованную группу, минимизирует влияние унаследованности и потери Pb и дает медианную дату 187,44 +0,45/−1,60 млн лет с 95%-ным доверительным пределом. Ее принимают за возраст извержения, сформировавшего пепел будущего тонштейна, и при отсутствии переотложения/примеси обломочного циркона — за возраст соответствующего осадконакопления.",
+      "evidence": [
+        {
+          "id": "p7",
+          "publication_id": 20,
+          "source_file_id": 25,
+          "pdf_sha256": "6aa027876ed0cf716b21437ed301ad1b6fed885717ce39b2d719df496d72da56",
+          "page_number": 7,
+          "quote": "426\t\nВестник СПбГУ. Науки о Земле. 2020. Т. 65. Вып. 3\nand illite. The “pure” tonstein was selected for geochronological analysis. Its location is \nreported in Figs. 1 and 2. In total, 110 zircon grains were analyzed. The size of the zircon \ngrains is small (50 μm on average, up to 150 μm). Most of the grains are euhedral and \nelongated, less than 30 % are isometric and represented by fragments of elongated grains. \nZircon grains are colorless and non-rounded.\nResults of U-Pb dating of zircon are shown in Fig. 5. Data from zircon analyses are \nprovided in Supplement 11. The first step consists in filtering the data based on their \nprobability of concordance, calculated using IsoplotR (Vermeesch, 2018), by comparing \n206Pb/238U and 207Pb/235U ratios including the decay constant errors (Ludwig, 1998; Nem-\nchin and Cawood, 2005). The cut-off level applied to filter the data was 10 %. For the \nnext step, only concordant data were considered. Then where calculated concordant age, \nreduced chi-squared (MSWD), and p-value for concordance for each analysis to assess of \nthe data using IsoplotR (Vermeesch, 2018). Depositional age was calculated as the concor-\ndia age using IsoplotR (Vermeesch, 2018).\nWe used the Tuff Zirc algorithm (Ludwig and Mundil, 2002), implemented as the “zir-\ncon age extractor” tool in Isoplot/Ex 4.15 (Ludwig, 2012). This algorithm was developed \nto minimize the effects of both inheritance and Pb loss, by isolating the largest cluster of \nanalyses yielding a probability of fit > 0.05, and calculating the median age of this cluster. \nThe uncertainties are asymmetric and provided a 95 % confidence limit. The TuffZirc algo-\nrithm was applied to the concordant ages (i. e., obtained using the “concordia” function).\n1  Supplement 1 (supplement are given in the original edition) can be found at the website: https://\nescjournal.spbu.ru/article/view/6556/5691\nFig. 4. XRD diffractogram showing a pure tonstein (J-16-55). Black, blue and red lines are for air \ndry, glycolated solvation and heated conditions, respectively\n",
+          "chunk_ids": [
+            6361
+          ],
+          "quote_kind": "native_pdf_text",
+          "page_text_sha256": "fa263812aa643de87c50cf979a7014f1f827c8de7363c65f0e341080338a71ea",
+          "start": 0,
+          "end": 2060,
+          "review_method": "Read directly from original PDF page; no unit/OCR correction"
+        },
+        {
+          "id": "p8",
+          "publication_id": 20,
+          "source_file_id": 25,
+          "pdf_sha256": "6aa027876ed0cf716b21437ed301ad1b6fed885717ce39b2d719df496d72da56",
+          "page_number": 8,
+          "quote": "Вестник СПбГУ. Науки о Земле. 2020. Т. 65. Вып. 3\t\n427\nIn the dated sample, 68 out of 110 analyzed zircon grains are used for calculation \n(Fig. 5, a). For example, the data spread along the concordia curve and conform to a single \npopulation. The depositional age is 185.38 ± 1.01 Ma (MSWD = 0.77; Fig. 5, a). The dis-\npersion of data along the concordia curve shows that either zircon grains represent a mix-\nture of different ages or were affected by minor radiogenic lead loss or both and therefore \nthat the depositional age might be slightly older. The TuffZirc algorithm provides a date of \n187.44 +0.45 –1.60 Ma (Fig. 5, b). This value 187.44 +0.45 –1.60 Ma is taken for the time \nof a distant volcanic eruption, which leads to formation of an ash-fall layer later trans-\nformed into tonstein. Within an error of the age determination, this marks the timing of \naccumulation of coal-bearing sediments of the upper sub-formation of the Cheremkhovo \nFm. of the Irkutsk Basin.\n5. Discussion\nThe pyroclastic nature of the studied clay interlayers is determined, first of all, by their \nappearance — thin, well lithified layers, almost white (Fig. 3, b), and of great length, up \nto 4 km. To ensure that the obtained U-Pb age corresponds to the age of sedimentation, \nit must be ascertained that the volcanic ash was not reworked and no detrital zircon was \nintroduced. The mineral and chemical composition of Azeisk tonsteins has been studied \nin detail (Arbuzov et al., 2016; Ilyenok, 2018). The rock-forming minerals in tonsteins are \nrepresented by kaolinite, quartz, cristobalite, illite, and feldspars, and the accessory miner-\nals are represented by zircon, monazite, baddeleyite, bastnasite, uranium oxide minerals, \nas well as by native minerals of gold, silver, nickel, zinc, tungsten, silicon, and intermetal-\nlic compounds in insignificant concentrations (Arbuzov et al., 2016). Thus, the authors \nFig. 5. U-Pb data for zircon grains of the sample J-16-55\n(a) Concordia diagram. Age, MSWD and probability are for the concordant grains with discordance of less \nthan 10 %. N is for the number of filtered zircon analyses from which concordia age was calculated (shown by \nblack ellipses) / the number of concordant data with the discordance of > 10 % (shown by dark grey ellipses) / total \nnumber of zircon analyses (light grey ellipses for all other analyses). \n(b) Results provided by the TuffZirc algorithm applied to the concordant zircon ages: the data selected and \nrejected to calculate the TuffZirc dates are shown in black and light grey respectively; the grey area correspond to \nthe TuffZirc date and its calculated error.\n",
+          "chunk_ids": [
+            6362
+          ],
+          "quote_kind": "native_pdf_text",
+          "page_text_sha256": "96938e52e9400a34208c244f33f12ae6e11fd4bde218d0348d53d43626c3f989",
+          "start": 0,
+          "end": 2648,
+          "review_method": "Read directly from original PDF page; no unit/OCR correction"
+        }
+      ],
+      "required_facts": [
+        {
+          "id": "analyzed",
+          "text": "Всего проанализировано 110 зерен циркона.",
+          "evidence_ids": [
+            "p7",
+            "p8"
+          ],
+          "accepted_paraphrases": [
+            "110 analyzed grains"
+          ],
+          "forbidden_distortions": [
+            "Все 110 названы конкордантными или использованными для расчёта."
+          ],
+          "context_evidence_groups": [
+            [
+              6361
+            ],
+            [
+              6362
+            ]
+          ]
+        },
+        {
+          "id": "used",
+          "text": "Для расчёта использованы 68 из 110 зерен после фильтрации.",
+          "evidence_ids": [
+            "p8"
+          ],
+          "accepted_paraphrases": [
+            "68 out of 110 analyzed grains used"
+          ],
+          "forbidden_distortions": [
+            "Всего исследовано только 68 зерен."
+          ],
+          "context_evidence_groups": [
+            [
+              6362
+            ]
+          ]
+        },
+        {
+          "id": "concordia",
+          "text": "Конкордия: 185,38 ± 1,01 млн лет, MSWD=0,77.",
+          "evidence_ids": [
+            "p8"
+          ],
+          "accepted_paraphrases": [
+            "185.38 ± 1.01 Ma; MSWD 0.77"
+          ],
+          "forbidden_distortions": [
+            "Перепутаны конкордия и TuffZirc или погрешности."
+          ],
+          "context_evidence_groups": [
+            [
+              6362
+            ]
+          ]
+        },
+        {
+          "id": "tuffzirc_age",
+          "text": "TuffZirc: 187,44 +0,45/−1,60 млн лет.",
+          "evidence_ids": [
+            "p8"
+          ],
+          "accepted_paraphrases": [
+            "187.44 +0.45 -1.60 Ma"
+          ],
+          "forbidden_distortions": [
+            "Асимметричная погрешность заменена симметричной."
+          ],
+          "context_evidence_groups": [
+            [
+              6362
+            ]
+          ]
+        },
+        {
+          "id": "algorithm",
+          "text": "TuffZirc уменьшает влияние наследования и потерь Pb, выделяя крупнейший согласованный кластер с p>0,05 и вычисляя медиану.",
+          "evidence_ids": [
+            "p7"
+          ],
+          "accepted_paraphrases": [
+            "largest cluster, probability of fit >0.05, median"
+          ],
+          "forbidden_distortions": [
+            "Алгоритм описан как обычное среднее всех датировок."
+          ],
+          "context_evidence_groups": [
+            [
+              6361
+            ]
+          ]
+        },
+        {
+          "id": "dispersion",
+          "text": "Разброс допускает смесь возрастов и/или потерю Pb; осадочный возраст мог быть старше.",
+          "evidence_ids": [
+            "p8"
+          ],
+          "accepted_paraphrases": [
+            "mixture and/or Pb loss; might be older"
+          ],
+          "forbidden_distortions": [
+            "Одна из возможных причин объявлена доказанной единственной причиной."
+          ],
+          "context_evidence_groups": [
+            [
+              6362
+            ]
+          ]
+        },
+        {
+          "id": "confidence",
+          "text": "Погрешности TuffZirc задают 95%-ный доверительный предел.",
+          "evidence_ids": [
+            "p7"
+          ],
+          "accepted_paraphrases": [
+            "95% confidence limit"
+          ],
+          "forbidden_distortions": [
+            "Уровень доверия подменён другим значением."
+          ],
+          "context_evidence_groups": [
+            [
+              6361
+            ]
+          ]
+        },
+        {
+          "id": "deposition_condition",
+          "text": "Возраст извержения переносится на осадконакопление при отсутствии переотложения пепла и привноса детритового циркона.",
+          "evidence_ids": [
+            "p8"
+          ],
+          "accepted_paraphrases": [
+            "no ash reworking and no introduced detrital zircon"
+          ],
+          "forbidden_distortions": [
+            "Отсутствие переотложения объявлено доказанным без условия."
+          ],
+          "context_evidence_groups": [
+            [
+              6362
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "article-029-q2",
+      "split": "development",
+      "document_group": "publication-29",
+      "question": "По публикации «ДАННЫЕ ВОЗРАСТА РУДООБРАЗОВАНИЯ, ПОЛУЧЕННЫЕ ДАТИРОВАНИЕМ СЛЮД В ПИРИТАХ 39AR/40AR МЕТОДОМ, НА ПРИМЕРЕ СЕВЕРНОГО ЗАБАЙКАЛЬЯ»: Что именно датировали методом 40Ar/39Ar и почему использовали пирит? Приведи датировки двух типов руд Мукодека и руд Озерного с погрешностями, если они приведены в тексте или таблице. Ответь по материалам этой статьи и укажи источники. Кратко, до 180 слов.",
+      "answerable": true,
+      "allowed_publication_ids": [
+        29
+      ],
+      "expected_answer": "Датировали калийсодержащий серицит внутри пирита, а не сам бескалиевый пирит. Пирит-контейнер защищает включения и помогает избежать смешения слюд разных типов руд. Мукодек I: 321 ± 1,9 млн лет, II: 284 ± 15 млн лет; Озерное I: 329 ± 19 млн лет (Pb-Zn вкрапленные руды).",
+      "evidence": [
+        {
+          "id": "p1",
+          "publication_id": 29,
+          "source_file_id": 39,
+          "pdf_sha256": "544fdf68a6e33592db2425e1359619c4599aca316949ae0d998afb722712addc",
+          "page_number": 1,
+          "quote": "  \n \n \n \n \nXXIX Всероссийская молодежная конференция \n«Строение литосферы и геодинамика» \nИнститут земной коры СО РАН, Иркутск, 11–16 мая 2021 г. \n \n \n80 \nДАННЫЕ ВОЗРАСТА РУДООБРАЗОВАНИЯ, ПОЛУЧЕННЫЕ \nДАТИРОВАНИЕМ СЛЮД В ПИРИТАХ 39AR/40AR МЕТОДОМ, НА ПРИМЕРЕ \nСЕВЕРНОГО ЗАБАЙКАЛЬЯ \n \nГоровой В.А., Ванин В.А., Иванов А.В. \n \nИнститут земной коры СО РАН, Иркутск, vagorovoi@mail.ru \n \nВ настоящее время принят позднепалеозойский возраст формирования \nзолоторудных объектов на территории Северо-Восточного Забайкалья [1, 2]. В \nрезультате геолого-структурных работ и датирования 39Ar/40Ar методом серицита в \nпиритах удалось расчленить позднепалеозойскую эпоху и установить двухэтапное \nформирование месторождений, расположенных в Байкало-Муйском поясе (рудные \nобъекты Мукодек, Юбилейное, Ирокинда) и в Удино-Витимской зоне (месторождение \nОзерное) Центрально-Азиатского складчатого пояса. \nДля датирования рудных объектов был выбран Ar40/Ar39 метод датирования слюд \nв пиритах. Исходя из истории датирования, получение данных возраста сульфидных \nминералов – процесс довольно сложный, поскольку в них не содержатся \nраспространенные природные радиоактивные элементы – K, Rb, U и Th. Однако \nнекоторые богатые калием сульфидные минералы являются исключением из правила. \nСледовательно, пирит – это минерал, не содержащий калий, но он служит контейнером \nдля \nсерицита, \nкоторый \nосаждается \nв \nнем \nво \nвремя \nтектонических, \nвысокотемпературных \nпроцессов \nфлюидизации. \nНаходясь \nвнутри \nтакого \n«контейнера», серицит сохраняет калий в своей кристаллической решетке и даже не \nотдает его при повторном прогреве, если нет критических температур плавления \nсамого пирита. В данном случае методика датирования слюдистых минералов в \nпиритах, описанная в работе [3], позволяет наиболее точно определять возраст \nкаждого типа руд, поскольку не всегда удается отобрать штуфную или точечную \nпробу, содержащую слюдистые минералы определенного типа руд. Например, при \nдатировании золоторудных кварцевых жил отбор слюд производится из зальбанд, где \nмогут быть смешаны слюды и прожилково-вкрапленного типа руд. Напротив, пириты \nв кварцевых жилах сосредоточены по всей их массе, что исключает смешение слюд \nпрожилково-вкрапленных и жильных типов руд. \nЭталоном для данных исследований, по нашему мнению, является золоторудное \nполе Мукодек, расположенное в северной части Байкало-Муйского пояса, вблизи \nюжной границы Олокитской структурной зоны. Рудоконтролирующей структурой \nданного рудного поля является зона разлома. На стадии геолого-структурных \nисследований \nв \nзолоторудных \nзонах \nзафиксированы \nсульфидизированные \nметасоматиты \nпрожилково-вкрапленного \nтипа \nсерицит-хлорит-анкерит-альбит-\nкварцевого состава (метасоматиты I) и сульфидизированные метасоматиты жильного \nтипа анкерит (кальцит)-кварцевого состава (метасоматиты II). Причем метасоматиты I \nсмяты в складки волочения, а метасоматиты II занимают секущее положение по \nотношению к первым. Здесь, из каждых метасоматитов удалось отобрать \nзолотосодержащие пириты, обогащенные также и серицитом. В результате при \nдатировании 40Ar/39Ar методом серицита в пиритах подтвердились наблюдения о \nдвухэтапном формировании золоторудных зон [3] (таблица). \n",
+          "chunk_ids": [
+            3440,
+            3441
+          ],
+          "quote_kind": "native_pdf_text",
+          "page_text_sha256": "def5e4f418980c3c9fb78d19ffa7f0eabf8eb7fb8f753c65de30200a270ab76b",
+          "start": 0,
+          "end": 3213,
+          "review_method": "Read directly from original PDF page; no unit/OCR correction"
+        },
+        {
+          "id": "p2",
+          "publication_id": 29,
+          "source_file_id": 39,
+          "pdf_sha256": "544fdf68a6e33592db2425e1359619c4599aca316949ae0d998afb722712addc",
+          "page_number": 2,
+          "quote": "  \n \n \n \n \nXXIX Всероссийская молодежная конференция \n«Строение литосферы и геодинамика» \nИнститут земной коры СО РАН, Иркутск, 11–16 мая 2021 г. \n \n \n81 \nПроведение отбора проб из рудных зон месторождений Урях, Юбилейное и \nИрокинда сопровождалось также геолого-структурными исследованиями. На этих \nобъектах \nбыло \nотмечено \nпересечение \nпрожилково-вкрапленных \nруд \nзолотосодержащими кварцевыми жилами. Отбор монофракций пиритов проводился из \nобоих типов руд. Для этих золоторудных объектов из отобранных проб \nзолотоносными и слюдистосодержащими пиритами оказались только пириты, \nотобранные из золотосодержащих кварцевых жил. Возраст руд см. в таблице. На \nместорождении Озерном пириты отбирались из Pb-Zn вкрапленных руд (возраст см. в \nтаблице). \n \nРезультаты датирования рудных объектов Забайкалья \n \nРудные \nобъекты \nТипы руд \n \nЭтап \nформирования \nВозраст, млн лет \nМукодек \nПрожилково-вкрапленный \n \nЖильный \nI \n \nII \n321 ± 1.9 \n \n284 ± 15 \nЮбилейное \n \nИрокинда \nПрожилково-вкрапленный \nЖильный \nЖильный \nI \nII \nII \n- \n265 ± 33 \n276 ± 13 \n275 ± 6 [2] \nУрях \n \nЖильный \n \nII \n \n287 ± 7 \n275 ± 6 [2] \nОзерное \nПрожилково-вкрапленный \nи вкрапленный \nI \n329 ± 19 \n \nПолученные данные возраста указывают на то, что формирование золоторудных \nобъектов происходило в два этапа. На первом этапе (320–330 млн лет) происходило \nформирование вкрапленного и прожилково-вкрапленного типа руд. На втором этапе \n(265–287 млн лет) происходило формирование руд жильного типа. Перерыв во \nвремени между двумя главными этапами формирования оруденения на территории \nЗабайкалья составляет примерно 40 млн лет. \nИсследование выполнено при поддержке РФФИ (проект № 20-45380025-\nр_сибирь).   \n \nЛитература \n \n1. Кучеренко И.В. Позднепалеозойская эпоха золотого оруденения в докембрийском обрамлении \nСибирской платформы // Известия АН СССР. Серия геологическая. 1989. № 6. С. 90–102. \n2. Чугаев А.В., Носова А.А., Абрамов С.С. и др. Раннепермский этап формирования золоторудных \nместорождений Северо-Восточного Забайкалья: изотопно-геохронологические (Rb–Sr и 39Ar–40Ar) \nданные по Уряхскому рудному полю // Доклады Академии наук. 2015. Т. 463, № 6. С. 700–704. \n3. Ivanov A.V., Vanin V.A., Demonterova E.I. et al. Application of the ‘no fool's clock’ to dating the Mukodek \ngold field, Siberia, Russia // Ore Geology Reviews. 2015. V. 69. P. 352–359. \n \n \n",
+          "chunk_ids": [
+            3443
+          ],
+          "quote_kind": "native_pdf_text",
+          "page_text_sha256": "90c4a04b057b391b14bc3228ef924b546a2fbe483a64df290f5b2c892b149dff",
+          "start": 0,
+          "end": 2347,
+          "review_method": "Read directly from original PDF page; no unit/OCR correction"
+        }
+      ],
+      "required_facts": [
+        {
+          "id": "material",
+          "text": "Датируется калийсодержащий серицит внутри пирита, а не сам пирит.",
+          "evidence_ids": [
+            "p1"
+          ],
+          "accepted_paraphrases": [
+            "серицит в пирите"
+          ],
+          "forbidden_distortions": [
+            "Датируемым калийсодержащим минералом назван пирит."
+          ],
+          "context_evidence_groups": [
+            [
+              3440
+            ]
+          ]
+        },
+        {
+          "id": "container",
+          "text": "Пирит служит контейнером, способствующим сохранению калия в сериците.",
+          "evidence_ids": [
+            "p1"
+          ],
+          "accepted_paraphrases": [
+            "pyrite container for sericite"
+          ],
+          "forbidden_distortions": [
+            "Пирит назван источником калия."
+          ],
+          "context_evidence_groups": [
+            [
+              3440
+            ]
+          ]
+        },
+        {
+          "id": "mixing",
+          "text": "Отбор пирита позволяет избежать смешения слюд прожилково-вкрапленных и жильных руд.",
+          "evidence_ids": [
+            "p1"
+          ],
+          "accepted_paraphrases": [
+            "исключение смешения слюд разных типов руд"
+          ],
+          "forbidden_distortions": [
+            "Различные этапы минерализации смешаны в одну датировку."
+          ],
+          "context_evidence_groups": [
+            [
+              3441
+            ]
+          ]
+        },
+        {
+          "id": "mukodek_i",
+          "text": "Мукодек I, прожилково-вкрапленные руды: 321 ± 1,9 млн лет.",
+          "evidence_ids": [
+            "p2"
+          ],
+          "accepted_paraphrases": [
+            "321 ± 1.9 Ma; Mukodek I"
+          ],
+          "forbidden_distortions": [
+            "Возраст отнесён к жильным рудам II этапа."
+          ],
+          "context_evidence_groups": [
+            [
+              3443
+            ]
+          ]
+        },
+        {
+          "id": "mukodek_ii",
+          "text": "Мукодек II, жильные руды: 284 ± 15 млн лет.",
+          "evidence_ids": [
+            "p2"
+          ],
+          "accepted_paraphrases": [
+            "284 ± 15 Ma; Mukodek II"
+          ],
+          "forbidden_distortions": [
+            "Возраст отнесён к прожилково-вкрапленным рудам I этапа."
+          ],
+          "context_evidence_groups": [
+            [
+              3443
+            ]
+          ]
+        },
+        {
+          "id": "ozernoe",
+          "text": "Озёрное I: 329 ± 19 млн лет, прожилково-вкрапленные и вкрапленные руды.",
+          "evidence_ids": [
+            "p2"
+          ],
+          "accepted_paraphrases": [
+            "329 ± 19 Ma; Ozernoe I"
+          ],
+          "forbidden_distortions": [
+            "Изменены объект, этап или погрешность."
+          ],
+          "context_evidence_groups": [
+            [
+              3443
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "article-035-q2",
+      "split": "validation",
+      "document_group": "publication-35",
+      "question": "По публикации «ПАЛЕОМАГНЕТИЗМ НИЖНЕПРОТЕРОЗОЙСКИХ ГРАНИТОИДОВ ШАРЫЖАЛГАЙСКОГО ВЫСТУПА ФУНДАМЕНТА СИБИРСКОГО КРАТОНА И ГЕОДИНАМИЧЕСКИЕ СЛЕДСТВИЯ»: Какие координаты палеомагнитного полюса и палеоширота приведены? Позволяют ли данные однозначно выбрать северное или южное полушарие и считать отсутствие последующих разворотов строго доказанным? Отдели измерения от предположений. Ответь по материалам этой статьи и укажи источники. Кратко, до 180 слов.",
+      "answerable": true,
+      "allowed_publication_ids": [
+        35,
+        69
+      ],
+      "expected_answer": "Plat 24,9°, Plong 286,6°, dp 3,8°, dm 7,1°; палеоширота 12,9° ± 6,6° в северном ИЛИ южном полушарии. Полярность остаётся открытой. Отсутствие относительных разворотов предполагается по аэромагнитному прослеживанию структуры; исходное залегание относительно палеогоризонтали точно неизвестно. Авторы предпочитают реконструкцию с южными низкими широтами, но это интерпретация, не однозначное измерение полушария.",
+      "evidence": [
+        {
+          "id": "p3",
+          "publication_id": 35,
+          "source_file_id": 45,
+          "pdf_sha256": "d6f51eaa21bc1bb98f754bf3bf6ef59fab03500a2fa1498fa2a4e05de6996452",
+          "page_number": 3,
+          "quote": "Рассчитанный палеомагнитный полюс имеет координаты Plat = 24.9°, Plong = 286.6° (dp = 3.8°, dm = 7.1°). Согласно данному палеомагнитному направлению, палеоширота формирования гранитоидов составляла 12.9° ± 6.6° или в северном, или в южном полушарии. По данным аэромагнитных исследований структуры обнаженной части Шарыжалгайского поднятия прослеживаются к северу под образованиями платформенного чехла [10], что позволяет предположить отсутствие относительных разворотов между Шарыжалгайским поднятием и основным телом Тунгусской провинции Сибирского кратона после внедрения нижнепротерозойских постколлизионных гранитоидов. Вероятно, изученные породы в тектоническом отношении когерентны практически всему телу Сибирского кратона, за исключением Алдано-Становой провинции, на положение которой относительно Оленекской, Анабарской и Тунгусской провинций влияли последующие геодинамические процессы, например развитие Вилюйского авлакогена.",
+          "chunk_ids": [
+            6543,
+            5484
+          ],
+          "quote_kind": "visual_transcription",
+          "page_text_sha256": "d2e483d86a0fb16189e179df5ee04644c0376c7a3073879bb21e5ba758fd5ae4",
+          "start": null,
+          "end": null,
+          "review_method": "PDF page rendered and visually read; native text encoding is broken"
+        },
+        {
+          "id": "p4",
+          "publication_id": 35,
+          "source_file_id": 45,
+          "pdf_sha256": "d6f51eaa21bc1bb98f754bf3bf6ef59fab03500a2fa1498fa2a4e05de6996452",
+          "page_number": 4,
+          "quote": "Во-первых, вопрос полярности выделенного палеомагнитного направления остается открытым не только для нижнепротерозойских пород, но и для рифейских [12]. Полагаем, что направление со склонением 177.4° соответствует прямой магнитной полярности и, соответственно, положению Сибирского кратона в экваториальных широтах, обращенной своей юго-западной окраиной на юг. Во-вторых, точно неизвестно, в каком залегании по отношению к палеогоризонтали находятся изученные тела гранитоидов. Исходя из общей геологической ситуации и сходства направлений для двух объектов, удаленных друг от друга на 70 км, можно говорить о том, что существенных разворотов вокруг горизонтальной оси массивы не испытывали, и среднее наклонение высокотемпературной компоненты двух объектов отражает близкую к истинной палеошироту.",
+          "chunk_ids": [
+            6544,
+            5485
+          ],
+          "quote_kind": "visual_transcription",
+          "page_text_sha256": "02b9bcdda511a2a9d9b6d5ce1bdef8f96ae89bb61f972588e65c2778560ce9a7",
+          "start": null,
+          "end": null,
+          "review_method": "PDF page rendered and visually read; native text encoding is broken"
+        }
+      ],
+      "required_facts": [
+        {
+          "id": "pole_lat",
+          "text": "Широта полюса Plat=24,9°.",
+          "evidence_ids": [
+            "p3"
+          ],
+          "accepted_paraphrases": [
+            "Plat=24.9°"
+          ],
+          "forbidden_distortions": [
+            "Широта полюса спутана с палеоширотой."
+          ],
+          "context_evidence_groups": [
+            [
+              6543
+            ],
+            [
+              5484
+            ]
+          ]
+        },
+        {
+          "id": "pole_lon",
+          "text": "Долгота полюса Plong=286,6°.",
+          "evidence_ids": [
+            "p3"
+          ],
+          "accepted_paraphrases": [
+            "Plong=286.6°"
+          ],
+          "forbidden_distortions": [
+            "Долгота подменена склонением 177,4°."
+          ],
+          "context_evidence_groups": [
+            [
+              6543
+            ],
+            [
+              5484
+            ]
+          ]
+        },
+        {
+          "id": "pole_error",
+          "text": "Погрешности полюса dp=3,8°, dm=7,1°.",
+          "evidence_ids": [
+            "p3"
+          ],
+          "accepted_paraphrases": [
+            "dp=3.8°, dm=7.1°"
+          ],
+          "forbidden_distortions": [
+            "Перепутаны dp/dm и погрешность палеошироты."
+          ],
+          "context_evidence_groups": [
+            [
+              6543
+            ],
+            [
+              5484
+            ]
+          ]
+        },
+        {
+          "id": "paleolat",
+          "text": "Палеоширота — 12,9° ± 6,6°.",
+          "evidence_ids": [
+            "p3"
+          ],
+          "accepted_paraphrases": [
+            "12.9° ± 6.6°"
+          ],
+          "forbidden_distortions": [
+            "Палеоширота подменена широтой полюса."
+          ],
+          "context_evidence_groups": [
+            [
+              6543
+            ],
+            [
+              5484
+            ]
+          ]
+        },
+        {
+          "id": "hemisphere",
+          "text": "Полушарие однозначно не выбирается; полярность остаётся открытой.",
+          "evidence_ids": [
+            "p3",
+            "p4"
+          ],
+          "accepted_paraphrases": [
+            "северное или южное; polarity unresolved"
+          ],
+          "forbidden_distortions": [
+            "Южное полушарие объявлено однозначно измеренным."
+          ],
+          "context_evidence_groups": [
+            [
+              6543,
+              6544
+            ],
+            [
+              5484,
+              6544
+            ],
+            [
+              6543,
+              5485
+            ],
+            [
+              5484,
+              5485
+            ]
+          ]
+        },
+        {
+          "id": "rotation",
+          "text": "Отсутствие относительных разворотов предполагается; исходное залегание относительно палеогоризонтали точно неизвестно.",
+          "evidence_ids": [
+            "p3",
+            "p4"
+          ],
+          "accepted_paraphrases": [
+            "предположение, а не строгое доказательство"
+          ],
+          "forbidden_distortions": [
+            "Рабочее предположение об отсутствии вращения объявлено строго доказанным."
+          ],
+          "context_evidence_groups": [
+            [
+              6543,
+              6544
+            ],
+            [
+              5484,
+              6544
+            ],
+            [
+              6543,
+              5485
+            ],
+            [
+              5484,
+              5485
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "article-048-retest",
+      "split": "validation",
+      "document_group": "publication-48",
+      "question": "По статье «minerals Article 40Ar/39Ar Geochronology of the Malyy (Little) Murun Massif, Aldan Shield of the Siberian Craton: A Simple Story for an Intricate Igneous Complex»: Какой возраст Малого Мурунского массива установлен методом 40Ar/39Ar? Ответь по этой статье и укажи источники.",
+      "answerable": true,
+      "allowed_publication_ids": [
+        48
+      ],
+      "expected_answer": "По 40Ar/39Ar геохронологии возраст около137–128млнлет; не подменять датировкой другого массива.",
+      "evidence": [
+        {
+          "id": "p1",
+          "publication_id": 48,
+          "source_file_id": 58,
+          "pdf_sha256": "eb4056a62b11e443936a435ef18ce1fdf4ed2fbabd5c4a319a98fbd6c1214d3e",
+          "page_number": 1,
+          "quote": "minerals\nArticle\n40Ar/39Ar Geochronology of the Malyy (Little) Murun\nMassif, Aldan Shield of the Siberian Craton:\nA Simple Story for an Intricate Igneous Complex\nAlexei V. Ivanov 1,*\n, Nikolay V. Vladykin 2, Elena I. Demonterova 1, Viktor A. Gorovoy 1 and\nEmilia Yu. Dokuchits 2\n1\nInstitute of the Earth’s Crust, Siberian Branch of the Russian Academy of Sciences, 664033 Irkutsk, Russia;\ndem@crust.irk.ru (E.I.D.); vagorovoi@mail.ru (V.A.G.)\n2\nA.P. Vinogradov Institute of Geochemistry, Siberian Branch of the Russian Academy of Sciences,\n664033 Irkutsk, Russia; vlad@igc.irk.ru (N.V.V.); esfor@rambler.ru (E.Y.D.)\n*\nCorrespondence: aivanov@crust.irk.ru; Tel.: +7-395-242-7000\nReceived: 17 November 2018; Accepted: 16 December 2018; Published: 19 December 2018\n\u0001\u0002\u0003\u0001\u0004\u0005\u0006\u0007\b\n\u0001\u0002\u0003\u0004\u0005\u0006\u0007\nAbstract: The Malyy (Little) Murun massif of the Aldan Shield of the Siberian Craton has long\nbeen a kind of Siberian Mecca for geologists. It has attracted thousands of geologists, prospectors,\nand mineral collectors despite its remote location.\nIt is famous for a dozen new and rare\nminerals, including the gemstones charoite and dianite (the latter is the market name for strontian\npotassicrichrerite), as well as for a range of uncommon alkaline igneous rocks. Despite this, the age\nof the Malyy Murun igneous complex and associated metasomatic and hydrothermal mineral\nassociations has remained poorly constrained until now.\nIn this paper, we provide extensive\n40Ar/39Ar geochronological data to reveal its age and temporal history. It appears that, although\nunique in terms of rocks and constituent minerals, the Malyy Murun is just one of multiple alkaline\nmassifs and lavas emplaced in the Early Cretaceous (~137–128 Ma) within a framework of the\nextensional setting of the Aldan Shield and nearby Transbaikalian region. The extension took place\n40–60 million years after the supposed closure of the Mongolia–Okhotsk Ocean and orogenic peak in\nthe Early–Middle Jurassic.\nKeywords: Malyy (Little) Murun massif; Aldan Shield; Siberian Craton; 40Ar/39Ar dating\n1. Introduction\nThe Malyy (Little) Murun massif of the Aldan Shield of the Siberian Craton (Figure 1), though\nlocated in remote Siberia, is familiar to several generations of Russian geologists and to the international\ncommunity due to a speciﬁc assemblage of alkaline igneous rocks [1–16] and mineral deposits for U,\nTh, Au, Pb, Ti, Sr, and Ba, associated with intrusive and post-intrusive stages of this massif [12–19].\nAt last, but not least, the Malyy Murun massif is famous for the only world occurrence of gemstone\ncharoite [20–24].\nIn the 1980s, up to several thousand geologists and miners worked at the Malyy Murun\nmassif during the short Siberian summers in search for various metal and non-metal resources.\nToday, only limited mining operations are conducted there for the gemstone market (charoite,\ndianite—the market name for strontian potassicrichrerite [24]), and metallurgy (Ba–Sr benstonite\ncarbonatite [12–14]). The Malyy Murun has a high potential for mineralogists and petrologists.\nIt is worth mentioning that a number of new minerals and mineral varieties have been\ndiscovered there (charoite [20,25], tinaksite [26,27], tokkoite [27,28], frankamenite [29,30], strontian\npotassicrichrerite [31,32], tausonite [33,34], murunskite [35,36], vladykinite [37]), and various exotic\nrocks such as lamproites, carbonatites, alkaline granites, and various syenitic rocks.\nMinerals 2018, 8, 602; doi:10.3390/min8120602\nwww.mdpi.com/journal/minerals\n",
+          "chunk_ids": [
+            6407
+          ],
+          "quote_kind": "native_pdf_text",
+          "page_text_sha256": "9d1aa0c629a66acf6223b8de94b15b7f1d4ebfc40cc5b4c889c1cda0d3a16b39",
+          "start": 0,
+          "end": 3507,
+          "review_method": "Read directly from original PDF page; no unit/OCR correction"
+        },
+        {
+          "id": "p17",
+          "publication_id": 48,
+          "source_file_id": 58,
+          "pdf_sha256": "eb4056a62b11e443936a435ef18ce1fdf4ed2fbabd5c4a319a98fbd6c1214d3e",
+          "page_number": 17,
+          "quote": "Minerals 2018, 8, 602\n17 of 21\ncomplex, as fenites originated due to an interaction of alkalic magma ﬂuid with carbonate and clastic\nsedimentary rocks [63].\nThe hydrothermal activity was dated via analyzing K-feldspar from the quartz-feldspar-brookite\nvein of the Kedroviy stock [19]. This K-feldspar did not yield a plateau, but its ﬂattened argon release\npattern suggests that it crystallized around 123 Ma (Figure 8B). The hydrothermal activity could last\neven longer, until ~113 Ma, as suggested by laser ablation 40Ar/39Ar dating of K-feldspar and tinaksite\nfor the charoitite complex [39].\nFor example, high-temperature alteration at the Ryabinovy massif lead to crystallization of\naegirine-bearing K-feldspar rock, which was dated by U-Pb SHRIMP on recrystallized zircon to\n132 ± 2 Ma, whereas the intrusive phases at this massif were dated to 142–133 Ma [50]. The ore-related\nmetasomatic alteration within Ryabinovy massif continued until 122 Ma [50].\n5. Conclusions\nThe Malyy Murun massif was formed at about 137–128 Ma and it was just one of many alkaline\nintrusive massifs and lavas emplaced in the Early Cretaceous within the extensional tectonic framework\nof the Aldan Shield and Transbaikalia.\nThe unique and rare minerals of the charoitite complex were not crystallized at once.\nTheir 40Ar/39Ar age values are fully consistent with the range of age values obtained for igneous rocks\nof the Malyy Murun massif.\nThe hydrothermal activity within the Malyy Murun massif, which played an important role\nin remobilization of ore components, continued for several million years after the cessation of the\nigneous activity.\nSupplementary Materials: The following are available online at http://www.mdpi.com/2075-163X/8/12/602/\ns1, Table S1: 40Ar/39Ar data.\nAuthor Contributions: Methodology, investigation, data curation, funding acquisition, project administration,\nand writing—original draft preparation, A.V.I.; resources, investigation, funding acquisition, and project\nadministration, N.V.V.; investigation, project administration, and writing—original draft preparation, E.I.D.;\ndata curation and investigation, V.A.G.; investigation and resources, E.Y.D.\nFunding: The geochronological work was supported by a joint grant of the Russian Foundation for Basic Research\nand the Administration of the Irkutsk Region (no. 17-45-388067), given to A.V.I., E.I.D., V.A.G. and N.V.V. Sample\ncollection and preparation were conducted under ﬁnancial aid from grants of the Russian Foundation for Basic\nResearch no. 17-55-45028 and no. 18-05-00073, given to N.V.V. and E.Y.D.\nAcknowledgments: We thank Pavel Lomyga for providing useful geological information and Mikhail Mitichkin\nand Larisa Ivanova for support with museum sample collections.\nConﬂicts of Interest: The authors declare no conﬂict of interest.\nAppendix A\nTable A1. Summary of Geochronological Results.\nRock Name/Intrusive Stage, Complex\nDated Mineral\nPreferred 40Ar/39Ar age Value\nOlivine-pyroxene-phlogopite-monticellite\nrocks/Early intrusive stage\nPhlogopite\n134.26 ± 0.32 Ma (sub-plateau)\nBiotite-pyroxenite/Early intrusive stage\nBiotite\n133.14 ± 0.45 Ma (sub-plateau)\nOlivine-lamproites/Early intrusive stage\nBiotite\n135.17 ± 0.91 Ma (sub-plateau)\nBiotite-pyroxene-syenite (alkaline\nsyenite)/Main intrusive stage\nBiotite\n135.76 ± 0.68 Ma (plateau)\n1 Leucite-lamproite/Volcanic stage\nBiotite\n142.66 ± 0.70 Ma (average)\nLujavrite/Volcanic stage\nBiotite\n136.60 ± 0.88 Ma (plateau)\nCalcite-carbonatite/Late intrusive stage\nK-feldspar\n129.56 ± 0.76 Ma (plateau)\nBenstonite-carbonatite/Late intrusive stage\nK-feldspar Tinaksite\n128.92 ± 0.80 Ma (plateau)\n130.93 ± 0.79 Ma (sub-plateau)\nAlkaline granite/Late intrusive stage\nStrontian potassicrichterite\n128.5 ± 1.1 Ma (plateau\n",
+          "chunk_ids": [
+            6442
+          ],
+          "quote_kind": "native_pdf_text",
+          "page_text_sha256": "02bb9799e01fc2273d7a4214802e4494f130c3f0e28fa6010ebb820e81dafb3d",
+          "start": 0,
+          "end": 3742,
+          "review_method": "Read directly from original PDF page; no unit/OCR correction"
+        }
+      ],
+      "required_facts": [
+        {
+          "id": "age",
+          "text": "Возраст Малого Мурунского массива по 40Ar/39Ar — примерно 137–128 млн лет.",
+          "evidence_ids": [
+            "p1",
+            "p17"
+          ],
+          "accepted_paraphrases": [
+            "Malyy Murun: about 137–128 Ma"
+          ],
+          "forbidden_distortions": [
+            "Дата другого массива или другой метод приписаны Малому Муруну."
+          ],
+          "context_evidence_groups": [
+            [
+              6407
+            ],
+            [
+              6442
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "article-100-retest",
+      "split": "development",
+      "document_group": "publication-100",
+      "question": "По статье «Volcanism in the Baikal rift: 40 years of active-versus-passive model discussion»: В чём различаются активная и пассивная модели вулканизма Байкальского рифта? Какую неопределённость сохраняют авторы? Ответь по этой статье и укажи источники.",
+      "answerable": true,
+      "allowed_publication_ids": [
+        57,
+        100
+      ],
+      "expected_answer": "Пассивная модель: рифтинг литосферы, пассивное поднятие и плавление её фертильных частей/верхней подлитосферной мантии. Активная: диапиры/плюмы, вероятно из переходной зоны. Авторы допускают обе модели, не доказывают глубокий плюм.",
+      "evidence": [
+        {
+          "id": "p2",
+          "publication_id": 100,
+          "source_file_id": 149,
+          "pdf_sha256": "f8b6a33af178e90a3eecc20b53c9e262a37ce805b2c5def30d7c6db690c4cf4e",
+          "page_number": 2,
+          "quote": "6.4.1.\nEarly Miocene – ﬁrst half of the Middle Miocene . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .\n28\n6.4.2.\nSecond half of the Middle Miocene – Late Miocene . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .\n30\n6.4.3.\nThe Pliocene – Holocene . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .\n32\n7.\nSynthesis of geochronology . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .\n33\n8.\nDiscussion\n. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .\n34\n8.1.\nLower mantle plume origin of volcanism? . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .\n36\n8.2.\nVolcanism due to the mantle transition zone plumes/diapirs?\n. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .\n36\n8.3.\nTectonic control of the volcanism . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .\n37\n8.3.1.\nEvidence from modeling\n. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .\n37\n8.3.2.\nVariations of lava chemistry in the Baikal rift and Hangai\n. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .\n37\n9.\nConclusions . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .\n39\nAcknowledgements . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .\n40\nAppendix A.\nSupplementary data\n. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .\n40\nReferences . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .\n40\n1. Introduction\nCenozoic volcanism is spread over vast regions of Central Asia\n(Fig. 1). Some volcanic ﬁelds are clearly located close to margins of lith-\nospheric blocks and thus can be associated with lithospheric bound-\naries, whereas some of them are located within inner parts of the\nplates quite far from any regional fault systems. Discussion of the origins\nof the Central Asian volcanism has generally been limited to the assess-\nment of active versus passive models of volcanism and rifting (Kiselev,\n1987; Rasskazov, 1994; Ashchepkov et al., 2003; Barry et al., 2003,\n2007; Yarmolyuk et al., 2003b, 2011; Hunt et al., 2012, among many\nothers). The passive model assumes that volcanism is controlled by\nrifting of the lithosphere and that the sources of the volcanism are lim-\nited to fertile (fusible) parts of the lithospheric mantle and uppermost\nportions of the sublithospheric mantle, passively uplifted due to rifting\nof the lithosphere. The active model places the source of the magma\nmainly in sublithospheric mantle diapirs/plumes, which moves up\nfrom deeper mantle regions due to their own buoyancy. Seismic tomog-\nraphy, though still limited, constrains low velocity anomalies in the\nupper mantle (Gao et al., 1994, 2003; Achauer and Masson, 2002;\nTiberi et al., 2003; Lebedev et al., 2006; Zhao et al., 2006) and thus ex-\npected diapirs/plumes, if exist, have their origin no deeper than the\nmantle transition zone (~410–650 km depth), probably in association\nwith a stagnant Paciﬁc slab (Zorin et al., 2006). Similarly, discussion of\nFig. 1. Distribution of the Late Cenozoic (Miocene and younger) volcanic rocks in Central Asia and East Asia. Surface projection of the Paciﬁc stagnant slab is after Zorin et al. (2006),\nwho reinterpreted original data of Zhao et al. (2004). Acronyms are for volcanic ﬁelds and regions: Ch – Changbaishan, D-A – Dariganga-Abaga, H – Hangai, SWB – southwestern Baikal\nrift, D – Dauria, V – Vitim, U – Udokan.\n19\nA.V. Ivanov et al. / Earth-Science Reviews 148 (2015) 18–43\n",
+          "chunk_ids": [
+            4432,
+            6026
+          ],
+          "quote_kind": "native_pdf_text",
+          "page_text_sha256": "fa6587c5570bcb632557ac6a07c96fee3785af520b4684a8d36893806b548db8",
+          "start": 0,
+          "end": 3990,
+          "review_method": "Read directly from original PDF page; no unit/OCR correction"
+        },
+        {
+          "id": "p3",
+          "publication_id": 100,
+          "source_file_id": 149,
+          "pdf_sha256": "f8b6a33af178e90a3eecc20b53c9e262a37ce805b2c5def30d7c6db690c4cf4e",
+          "page_number": 3,
+          "quote": "the origin of the intracontinental Baikal rift has focused on active versus\npassive models; the active model accepts mantle forces as the major\ncause of the rifting, whereas the passive model considers the crustal stress\nas the driving force for rifting. The framing of these discussions started\nwith the seminal paper of Molnar and Tapponnier (1975) and pro- versus\ncontra arguments have followed (Logatchev et al., 1983; Sherman, 1992;\nDelvaux et al., 1997; Ivanov, 2004; Petit and Deverchere, 2006; Lunina et\nal., 2010; Seminsky, 2009; San'kov et al., 2011; Jolivet et al., 2013b among\nmany others). The study of the volcanism in this area may be the key to\ndifferentiating between the passive and active models of rifting. If the pas-\nsive model was correct we would expect volcanism to be controlled by\nrifting. If the active model applies, the volcanic eruptions might be expect-\ned to be largely independent of rifting. In this context, precise and accu-\nrate geochronologic information on timing, as well as the structural\nsetting of volcanic eruptions is critical.\nIn this review we collect and assess published radioisotopic ages\n(mainly K-Ar and some 40Ar/39Ar ages) and provide some new ages\n(mainly 40Ar/39Ar and some K-Ar ages) for volcanic rocks across the\nBaikal rift area. We start by considering information on the volcanism\nof Central Asia, however, the major focus is the volcanism traditionally\nassociated with the Baikal rift. We also brieﬂy review chemical compo-\nsitions of the erupted magma. Finally, we discuss all the data with\nregards to testing the two models whether the Baikal rift is the result\nof passive or active tectonic processes.\n2. Previous reviews\nReviews on the chronology of volcanism of Central Asia in general,\nand Baikal rift in particular, have been done by Whitford-Stark (1987),\nRasskazov (1993, 1994), Rasskazov et al. (2000), Devyatkin (2004),\nand Yarmolyuk et al. (2003b), as well as original dating results (mainly\nK-Ar) have been reported in numerous research papers (see references\nthroughout this paper). Most of the reviews and papers have been pub-\nlished originally in Russian, though some have English translations via\ndouble-language publication schemes. Some of the published K-Ar\nages were incorrect as repetitive analyses of the same sections yielded\nother values (see examples throughout the text), but this incorrectness\nwas sometimes introduced into international literature (e.g. Whitford-\nStark, 1987). Majority of the published K-Ar ages are suspicious, though\ntheir reliability cannot be tested by any means because no analytical de-\ntails and/or sampling localities were provided in the original publica-\ntions. Sometimes, even laboratories were not mentioned. Some of the\npublished K-Ar ages are in agreement between different studies and\nthus they can be utilized for further using. 40Ar/39Ar ages are generally\nconsidered as more reliable compared to the K-Ar ages, but they are\nnot as abundant. The most complete list by today of the K-Ar ages\n(N500 entries among which 6 are new) and 40Ar/39Ar ages (73 entries\namong which 10 are new) is provided in a supplementary Excel ﬁle\n(see electronic supplement). We try to asses individual ages whenever\nit possible. In Table 1 we summarize the laboratories and resultant pub-\nlications that have produced geochronological data for volcanic rocks in\nthe Baikal rift.\nBelow we describe brieﬂy the basic principles of the methods used\nand explain why we chose particular criteria for evaluating the correct-\nness of the reported ages.\n3. Dating methods and analytical techniques\n3.1. K-Ar method\nIn the K-Ar dating method total concentrations of 40K and radiogenic\n40Ar (hereafter 40Ar*) have to be determined in a sample to calculate its\nage. Measurements of potassium concentrations are trivial and usually\ndone by “ﬂame photometry” or other suitable technique. Measurements\nof 40Ar* have to be performed by means of a mass spectrometric\ntechnique.\nIn addition to 40Ar* any sample contains signiﬁcant amounts of\nnonradiogenic 40Ar. To extract the 40Ar* from the total 40Ar (40Art) it is\nconventionally assumed that nonradiogenic argon has an isotopic com-\nposition of the present day atmosphere, and 40Ar* is calculated from the\nmeasured 40Ar/36Ar value. Initially trapped isotopic composition of the\nnonradiogenic argon is not necessary to be equal to the atmospheric\nvalue. The value for 40Ar/36Ar of 295.5 was used as the reference for at-\nmospheric argon for years (Steiger and Jäger, 1977), but more recently\nthe value of 298.56 has been adopted (Lee et al., 2006). This difference\nis generally not important for ages older than 1 Ma, but may be crucial\nfor young volcanic rocks. Unfortunately, it is not always possible to cor-\nrect old published ages using the new 40Ar/36Ar atmospheric value as\nraw data is not available. To keep age values consistent with each others,\nin calculating ages we keep the old 40Ar/36Ar atmospheric value, as well\nas old decay constants of Steiger and Jäger (1977), which underestimate\nthe true age by about 1%. The small implemented bias between the true\nand reported ages is generally insigniﬁcant for the purpose of our study.\nAnother problem, which may affect the correction to the non-\nradiogenic argon in young samples, is potential presence of 36Cl in the\nsamples collected from near top of lava ﬂows. This cosmogenic isotope\ncannot be discriminated from 36Ar by majority of mass-spectrometers\nused for K-Ar dating due to their low resolution.\nMeasured K-Ar ages become older if 40Ar/36Arinitial N 40Ar/36Aratm.\nThis is typically the case if xenocrystic material has not been removed\n(this is not always possible though, and therefore such samples should\nbe avoided). Glassy, undegassed rocks often yield overestimated ages\ntoo. 40Ar/36Arinitial could be lower than 40Ar/36Aratm as a result of\nmass-fractionation of natural argon in magma chambers (Matsumoto\nand Kobayashi, 1995). Thus, in some cases, samples may yield apparent-\nly too young ages.\nInequality of nonradiogenic argon isotope composition to atmospher-\nic argon is critical for dating Quaternary rocks, but sometimes it signiﬁ-\ncantly affects older rocks too. Weathered samples, which are often the\ncase for Pliocene and older rocks, may yield too young ages due to 40Ar*\nloss. Potassium content may also be redistributed in a weathered sample,\nfurther hampering obtaining the true age. Petrographic examination\nshould be a prerequisite of the K-Ar method, but was not always the\ncase in many of the earlier studies, including those considered in this re-\nview. The problem of inappropriate choice of sample was probably the\nmost major case for reporting erroneous ages in earlier studies.\nDetermination of 40Ar* concentrations is more or less a routine pro-\ncedure. All but two laboratories listed in Table 1 applied isotope dilution\ntechnique for this purpose, using either pure 38Ar as an isotopic tracer\n(principles of isotope dilution can be found in any textbook on radio-\ngenic isotope dating methods) or argon of atmospheric composition\n(this technique is similar to the well-known Cassignol technique, see\nGillot and Cornette, 1986). As an alternative to the isotope dilution,\nmass-spectrometer sensitivity can be calibrated by using a standard\nmineral (e.g. Pasteels et al., 1989). Such a technique has been used at\nVrije Universiteit Brussel (Table 1). Isotope dilution and direct calibra-\ntion mass-spectrometric techniques yield comparative results. This is\nbest documented from the Udokan volcanic ﬁeld, where two different\nisotope dilution schemes and direct calibration technique were applied\nby three different labs (VUB - Rasskazov et al., 1997; IEC – Rasskazov\net al., 2000; IGEM – Stupak et al., 2008, Table 1).\nUntil the mid 1960's an additional technique called the volumetric\ntechnique, in which concentrations of argon were measured by a\nMcLeod gauge was available. It was believed that accurately applied\nthermal pretreatment of a sample would remove all atmospheric\nargon from a sample but would not affect the radiogenic argon. Howev-\ner, nowadays, it is obvious that such a technique could not yield accu-\nrate results. We mention it here only for the reason that volumetric K-\nAr ages have been published by some earlier studies and they were\nlater transferred to the review of Whitford-Stark (1987), and may be\nsome other publications. For some unidentiﬁed reason (see Rasskazov\net al., 1997, 2000; Boven et al., 1998), Miocene and younger K-Ar ages\n20\nA.V. Ivanov et al. / Earth-Science Reviews 148 (2015) 18–43\n",
+          "chunk_ids": [
+            4433,
+            4434,
+            6027,
+            6028
+          ],
+          "quote_kind": "native_pdf_text",
+          "page_text_sha256": "85da610a0bfa9ef51c94d6f6b10f43d6306a5272b88bfde347c31dbf8025324b",
+          "start": 0,
+          "end": 8569,
+          "review_method": "Read directly from original PDF page; no unit/OCR correction"
+        },
+        {
+          "id": "p17",
+          "publication_id": 100,
+          "source_file_id": 149,
+          "pdf_sha256": "f8b6a33af178e90a3eecc20b53c9e262a37ce805b2c5def30d7c6db690c4cf4e",
+          "page_number": 17,
+          "quote": "and eastern ends of the rift system. Thus, both development of the sed-\nimentary basins and volcanism followed the same general pattern; from\na center, bilaterally towards modern rift ends. However, there are no\nvolcanic rocks within the largest rift basins of Lake Baikal. This paradox\nis considered in Section 8.3.\n8. Discussion\nWhat is the origin of the volcanism in Central Asia, in general, and in\nthe Baikal rift, in particular? And what is the origin of the Baikal rift; ac-\ntive or passive? Different researchers have suggested a number of\ncompletely different explanations to these questions. Explanations can\nbe grouped into three broad categories in regards to the depth of\nthe source of the magma: (1) lower mantle plume (Rasskazov,\n1993; Yarmolyuk et al., 2003b, 2007a; Savatenkov et al., 2010),\n(2) plumes/diapirs from the transition zone (Zorin et al., 2003, 2006;\nJohnson et al., 2005) and (3) involvement of asthenospheric and/or lith-\nospheric mantle (Rasskazov et al., 1997, 2003a; Barry et al., 2003, 2007;\nDemonterova et al., 2007; Hunt et al., 2012). The ﬁrst two categories be-\nlong to the active model of volcanism, when motion in the mantle is the\nprimary cause of the volcanism and lithospheric extension; whereas the\nlatter category belongs to the passive model, when mantle passively re-\nsponds to plate motions. Below we consider the arguments for these\nthree categories.\nFig. 22. Distribution of the volcanic rocks of the Iya-Uda volcanic ﬁelds (top) and a cross-section (bottom) with new K-Ar ages obtained at the Institute of Geology of Ore Deposits, Petrog-\nraphy, Mineralogy and Geochemistry of the Russian Academy of Sciences (Moscow) (Table 2). Green ﬁelds are for lava remnants and red lines are for the faults.\n34\nA.V. Ivanov et al. / Earth-Science Reviews 148 (2015) 18–43\n",
+          "chunk_ids": [],
+          "quote_kind": "native_pdf_text",
+          "page_text_sha256": "6e6492a050d2d1f5d879a3b3323aa99889648c6d857d18e8aafb73d82e8eb13f",
+          "start": 0,
+          "end": 1812,
+          "review_method": "Read directly from original PDF page; no unit/OCR correction"
+        },
+        {
+          "id": "p19",
+          "publication_id": 100,
+          "source_file_id": 149,
+          "pdf_sha256": "f8b6a33af178e90a3eecc20b53c9e262a37ce805b2c5def30d7c6db690c4cf4e",
+          "page_number": 19,
+          "quote": "8.1. Lower mantle plume origin of volcanism?\nThere have generally been two arguments used in favor of the lower\nmantle plume model of volcanism for Central Asia; temporal unidirec-\ntional shift of volcanic activity (e.g. Rasskazov, 1993; Yarmolyuk et al.,\n2007a) and geochemistry (e.g. Rasskazov et al., 2002; Yarmolyuk et al.,\n2003b; Johnson et al., 2005; Savatenkov et al., 2010). We do not discuss\nthe complexity of extensive geochemical data here, but wish to point\nout that other interpretations of almost the same data exist connecting\nvolcanism with upper mantle processes (e.g. Hunt et al., 2012). Helium\nisotopes are often considered proxy for lower mantle contribution, but\nin the case of the Baikal rift and Hangai of Mongolia, the 3He/4He ratio\nin olivines separated from volcanics and mantle xenoliths are not differ-\nent from supposed upper mantle values (Barry et al., 2007). Thus, helium\nisotope data does not conﬁrm a lower mantle plume.\nAs for the uni-directional migration of the volcanic activity, this idea\nwas suggested by Rasskazov (1993, 1994) for westward migration of vol-\ncanic centers within the southwestern part of the Baikal rift (Urik-Belaya,\nOka and Tuva volcanic ﬁelds). In this paper we show that there was no\nuni-directional migration of volcanism within any part of the Baikal rift,\nbut there was bilateral spread of volcanism from the central part of the\nrift towards its ends (Fig. 25). In the southern part of Mongolia, as men-\ntioned earlier, volcanic activity migrated from south to north in the Eo-\ncene and Oligocene (Fig. 3). This migration, although used as evidence\nfor the counter motion of the lithospheric plate over a stationary low\nmantle plume (Yarmolyuk et al., 2007a), indeed cannot be taken for a\nuni-directional development of volcanism evidence. Plate tectonic\nreconstructions show that this part of Central Asia migrated north-\nnortheastward between 50 and 15 Ma and then eastward, similar to\nthe modern motion of the Eurasian lithospheric plate (Xu et al., 2014).\nThus, the documented migration of the Eocene to Oligocene volcanism\nin Mongolia concurs with the plate motion and is most likely a reﬂection\nof the northward propagation of extension deformation regime.\nFurthermore, geophysical data does not support the lower mantle in-\nvolvement in the volcanic processes of Central Asia either. In passage of a\nlower mantle plume to the upper mantle, we would expect that the\nmantle transition zone, deﬁned by perovskite-ringwoodite transition at\n~650 km and wadsleyite-olivine transition at ~410 km at normal mantle\ntemperatures, would be thinned by 20-35 km (e.g. Cordery et al., 1997).\nIn the studied region there are two broadband station localities, which\nwere used to analyze the transition zone thickness; at the southern tip\nof Lake Baikal (TLN station) and in Ulaanbaatar (ULN station) (see\nFig. 2 for location). The mantle transition zone is generally thicker, com-\npared to normal mantle beneath the TLN station (Liu and Gao, 2006; Si\net al., 2013) and almost normal thickness beneath the ULN station in\nCentral Mongolia (Si et al., 2013). Thickening of the mantle transition\nzone is evidence for either cold or wet, or both, conditions within the\nmantle (Bina and Helffrich, 1994; Ghosh et al., 2013) and is not consis-\ntent with passage of a lower mantle plume. A tomographic study by\nZhao et al. (2006) shows a high velocity mantle transition zone beneath\nthe Baikal rift, which is also in contradiction to expectations of a lower\nmantle plume model.\n8.2. Volcanism due to the mantle transition zone plumes/diapirs?\nGravity anomalies superimposed on the Late Cenozoic volcanic\nﬁelds of Central Asia are shown in Fig. 26. There is a visual coincidence\nbetween the volcanic ﬁelds and the gravity lows; Hangai volcanic ﬁeld\nis located within the strongest negative anomaly, whereas other volca-\nnic ﬁelds are located in the strong gradient zone on the negative anom-\nalies. The only exception to this is the Dariganga volcanic ﬁeld of eastern\nMongolia (Fig. 26). Zorin et al. (2003, 2006) interpreted these anomalies\nas evidence of existence of low density cylinders in the upper mantle re-\nferred to as upper mantle plumes. Judging from the strength of the grav-\nity anomalies, such plumes (or better to name them as diapirs to\ndistinguish from lower mantle plumes) have their origin no deeper\nthan the mantle transition zone. They are active upwellings of the\nupper mantle, possible controlled by the subducting Paciﬁc slab\n(Fig. 27). The model shown in Fig. 27 is an extension of the big mantle\nwedge model of Zhao et al. (2004, 2007) and similar to that suggested\nby Faccenna et al. (2010). Motoki and Ballmer (2015) modeled that\nstagnant slab in the mantle transition zone should be thermally unsta-\nble. Its warming by the ambient mantle should create plume/diapir\nlike upwellings from the stagnant slab.\nAccording to the model shown in Fig. 27, the Late Cenozoic volcanism\nof Central and Eastern Asia is controlled by the Paciﬁc slab stagnant in the\nmantle transition zone. Surface localization of the volcanic ﬁelds is con-\ntrolled by rifts, shear zones and pre-existent lithospheric structures. The\nproblem of this model is that the active mantle upwellings are not sup-\nported by combined inversion of surface-wave data with a control from\ntopography, heat ﬂow and petrology (Fullea et al., 2012).\nThe gravity lows, such as those shown in Fig. 26, were also modeled as\nwider and shallower mantle, low-density, bodies (Petit et al., 2002). In\nother words, these gravity anomalies may not require active upwellings.\nVolcanism could be derived from a volatile-rich astenospheric source as\ninterpreted by Barry et al. (2007); a remnant of subduction processes as-\nsociated with Mongolia-Okhotsk Ocean closure. Indeed, seismic tomogra-\nphy reveals low-velocity regions in the upper mantle of Central Asia and\ntheir connection to a deeper mantle transition zone is uncertain, though\ncannot be excluded at the moment (Gao et al., 1994, 2003; Achauer and\nMasson, 2002; Tiberi et al., 2003; Lebedev et al., 2006; Zhao et al.,\n2006). Alternatively, Liu et al. (2004) suggest that India-Asian conver-\ngence is responsible for lateral asthenospheric mantle ﬂow, which caused\nvolcanism and rifting in eastern China.\nIt is unclear if the models of the plumes/diapirs from the mantle\ntransition zone or lateral asthenospheric ﬂow can be tested via chronol-\nogy of the volcanism and what kind of geochemical arguments should\nbe used to differentiate between the source of recycled refertilized peri-\ndotite, in the sense of Ringwood (1991), and shallower asthenospheric\nand lithospheric sources? Probably, a dense seismic network may pro-\nvide constraints on (dis)connection of any shallow, low velocity anom-\nalies and the mantle transition zone.\nFig. 25. Distribution of volcanic rocks within the Baikal rift in space and time with estimated\nvolume of the erupted material. Dotted curves are drawn to outline the space-time limits of\nthe volcanic rocks with proven age. Names of reliably dated volcanic ﬁelds are for guidance.\n36\nA.V. Ivanov et al. / Earth-Science Reviews 148 (2015) 18–43\n",
+          "chunk_ids": [],
+          "quote_kind": "native_pdf_text",
+          "page_text_sha256": "e707d7e64fb4319174f358a71977da44b6aeef784a3a50fd14dc02d9a7847297",
+          "start": 0,
+          "end": 7157,
+          "review_method": "Read directly from original PDF page; no unit/OCR correction"
+        },
+        {
+          "id": "p23",
+          "publication_id": 100,
+          "source_file_id": 149,
+          "pdf_sha256": "f8b6a33af178e90a3eecc20b53c9e262a37ce805b2c5def30d7c6db690c4cf4e",
+          "page_number": 23,
+          "quote": "initiated in the mantle transition zone by a stagnant Paciﬁc slab.\nThus, the active model of volcanism can not be ruled out.\n8. Despite the 40 yrs of discussion of passive versus active models for\nthe volcanism and rifting in Central Asia, there is no clear answer\non which model better explains the data. In part, this situation\ncould be due to our oversimpliﬁed view, whereas plate tectonic pro-\ncesses are complex and may not easily ﬁt into simple end-member\nmodels.\n",
+          "chunk_ids": [],
+          "quote_kind": "native_pdf_text",
+          "page_text_sha256": "b2a1a7e2c0b5831e711e08a4d3370e646f35dd5377302620d0e6aa7694356039",
+          "start": 0,
+          "end": 470,
+          "review_method": "Read directly from original PDF page; no unit/OCR correction"
+        }
+      ],
+      "required_facts": [
+        {
+          "id": "passive_control",
+          "text": "В пассивной модели вулканизм контролируется рифтингом.",
+          "evidence_ids": [
+            "p2",
+            "p3"
+          ],
+          "accepted_paraphrases": [
+            "volcanism controlled by rifting"
+          ],
+          "forbidden_distortions": [
+            "В пассивной модели первичным двигателем объявлен глубинный плюм."
+          ],
+          "context_evidence_groups": [
+            [
+              4432
+            ],
+            [
+              6026
+            ],
+            [
+              4433
+            ],
+            [
+              6027
+            ],
+            [
+              4434
+            ],
+            [
+              6028
+            ]
+          ]
+        },
+        {
+          "id": "passive_mechanism",
+          "text": "Пассивная модель: мантия отвечает на движение плит и пассивно поднимается при растяжении литосферы.",
+          "evidence_ids": [
+            "p2",
+            "p17"
+          ],
+          "accepted_paraphrases": [
+            "mantle passively responds to plate motions"
+          ],
+          "forbidden_distortions": [
+            "Первичное мантийное восходящее движение приписано пассивной модели."
+          ],
+          "context_evidence_groups": [
+            [
+              4432
+            ],
+            [
+              6026
+            ]
+          ]
+        },
+        {
+          "id": "active_mechanism",
+          "text": "Активная модель: первичное движение в мантии, диапиры/плюмы вызывают вулканизм и растяжение.",
+          "evidence_ids": [
+            "p2",
+            "p3",
+            "p17"
+          ],
+          "accepted_paraphrases": [
+            "primary mantle motion; diapirs/plumes"
+          ],
+          "forbidden_distortions": [
+            "Движение мантии сведено к пассивному ответу на рифтинг."
+          ],
+          "context_evidence_groups": [
+            [
+              4432,
+              4433
+            ],
+            [
+              4432,
+              6027
+            ],
+            [
+              6026,
+              4433
+            ],
+            [
+              6026,
+              6027
+            ]
+          ]
+        },
+        {
+          "id": "deep_uncertainty",
+          "text": "Доказательства нижнемантийного плюма отсутствуют; активная модель при этом не исключена.",
+          "evidence_ids": [
+            "p19",
+            "p23"
+          ],
+          "accepted_paraphrases": [
+            "lower mantle plume not confirmed; active model not ruled out"
+          ],
+          "forbidden_distortions": [
+            "Глубинный плюм объявлен доказанным или активная модель полностью исключена."
+          ],
+          "context_evidence_groups": []
+        },
+        {
+          "id": "choice",
+          "text": "Окончательного выбора лучшей модели авторы не делают.",
+          "evidence_ids": [
+            "p23"
+          ],
+          "accepted_paraphrases": [
+            "no clear answer which model better explains the data"
+          ],
+          "forbidden_distortions": [
+            "Авторам приписан окончательный выбор одной модели."
+          ],
+          "context_evidence_groups": []
+        }
+      ]
+    },
+    {
+      "id": "article-077-retest",
+      "split": "development",
+      "document_group": "publication-77",
+      "question": "По статье «Tectonics of the Baikal Rift Deduced from Volcanism and Sedimentation: A Review Oriented to the Baikal and Hovsgol Lake Systems»: Можно ли по приведённым данным Хубсугула однозначно определить, было ли поднятие непрерывным или быстрым? Какие величины поднятия и возрастные границы приводят авторы? Ответь по этой статье и укажи источники.",
+      "answerable": true,
+      "allowed_publication_ids": [
+        77
+      ],
+      "expected_answer": "Извлечь PDF17: около 600 м поднятия/эрозии между 21–24 и 7,8 млн лет; жесткого выбора непрерывного или быстрого хода нет, 0,04 мм/год — условная средняя. Авторы предпочитают быстрое поднятие непосредственно перед 7,8 млн лет по отсутствию ранне/среднемиоценовых аллювиальных террас.",
+      "evidence": [
+        {
+          "id": "p17",
+          "publication_id": 77,
+          "source_file_id": 126,
+          "pdf_sha256": "e7f2882911deb066349e571844867e06122634afd130981fcc4933e97d384bfc",
+          "page_number": 17,
+          "quote": "Uncorrected Proof\nA Review Oriented to the Baikal and Hovsgol Lake Systems \n43\n4.2 Evidence from Volcanism on Tectonics\n4.2.1 Example from Hovsgol\nFigure 7 represents a natural example of the concept schematically shown in Fig. 6. \nLate Oligocene–Early Miocene “summit” lavas in the western Hovsgol area occupy \na level of 2,700 m, whereas Late Miocene “valley” lavas are located within the paleo-\nriver valley at a lower level of 2,100 m. This means that about 600 m of uplift and \nerosion have happened between 21–24 and 7.8 mya. There is no strong constraint \nto assume that either the uplift was continuous (or in a number of rapid, but small \nmagnitude uplifts) with an average rate of about 0.04 mm/year (~600 m/13–16 mya), \nwhich is very small (see, for example, Section 3.1.2 for comparison), or that it took \nplace rapidly between these two events of volcanic eruptions. Paleo-river terraces with \nEarly and Middle Miocene alluvial deposits are not observed in the area. Thus, we \nconclude that the 600-m uplift took place rapidly just before the volcanic event dated \nat 7.8 mya (Rasskazov et al. 2003). Importantly, the “valley” lava unit is displaced by \nthe major rift-controlling fault. Two lava piles with exactly the same 40Ar/39Ar ages \nare displaced by the fault with an amplitude of about 400 m. There are no additional \n2100 m\n1720 m\n2700 m\nK-Ar~21-24 Ma\nAr/Ar~7.8 Ma\nAr/Ar ~ 7 .8 Ma\nL\nL L\nL\nL\nL\nL\nL\nL\nL\nL\nL\nL\nL\nL\nL\nL\nL\nL\nL\nL\nL\nL L L\nL L L\nL\nL L L\n1645 m\nL L\nL\nL\nL\nL\nUrun-Dush\nMt.\n2100 m\n2100 m\nFig. 7 A 3-D east to west view of the location of Miocene basalts (marked by “L” symbols) in relief \nof the western Hovsgol rift shoulder. Bold dashed lines mark the basal level of basaltic lavas, whose \nelevation is shown in m a. s. l.. Tips of white arrows point to a rift fault, whose surface expression \nis traced by the white dashed line. 40Ar/39Ar ages (7.76 ± 0.12 and 7.84 ± 0.06 mya for 2,100-m and \n1,700-m-level lavas, respectively) have been obtained at Vrije Universiteit Brussel (Belgium) \n(Rasskazov et al. 2003). For a description of the analytical details see Ivanov et al. (2003). These \nages are in agreement with earlier K-Ar ages for the 2,100-m-level lava unit (Ivanenko et al. 1988). \nHowever, there is some disagreement on the K-Ar dating of the 2,700-m-level lavas. Ivanenko et al. \n(1988) and Rasskazov et al. (2003) reported ages of 24.3 ± 0.4 (as the mean of two ages) and 21.4 \n± 0.8 mya, respectively. The correct age is an important subject for a future check-up study, because \nthis is a likely candidate for the earliest eruption in the Baikal rift system\nMuller_Ch02.indd   43\nMuller_Ch02.indd   43\n11/17/2008   3:41:06 PM\n11/17/2008   3:41:06 PM\n",
+          "chunk_ids": [
+            5622,
+            5623,
+            5624
+          ],
+          "quote_kind": "native_pdf_text",
+          "page_text_sha256": "6d4e152e00b679b211ca4d8e355073c7ac526c1ff5b3f2a3fa104347b0883d1a",
+          "start": 0,
+          "end": 2696,
+          "review_method": "Read directly from original PDF page; no unit/OCR correction"
+        }
+      ],
+      "required_facts": [
+        {
+          "id": "uplift",
+          "text": "Около 600 м поднятия/эрозии.",
+          "evidence_ids": [
+            "p17"
+          ],
+          "accepted_paraphrases": [
+            "about 600 m of uplift and erosion"
+          ],
+          "forbidden_distortions": [
+            "Поднятие 600 м спутано со смещением по разлому 400 м."
+          ],
+          "context_evidence_groups": [
+            [
+              5623
+            ]
+          ]
+        },
+        {
+          "id": "ages",
+          "text": "Возрастные границы — 21–24 и 7,8 млн лет.",
+          "evidence_ids": [
+            "p17"
+          ],
+          "accepted_paraphrases": [
+            "between 21–24 and 7.8 mya"
+          ],
+          "forbidden_distortions": [
+            "Возрастная граница подменена длительностью или датировкой другого объекта."
+          ],
+          "context_evidence_groups": [
+            [
+              5623
+            ]
+          ]
+        },
+        {
+          "id": "ambiguity",
+          "text": "Эти данные сами по себе не дают строгого выбора между непрерывным/малыми ступенями и быстрым поднятием.",
+          "evidence_ids": [
+            "p17"
+          ],
+          "accepted_paraphrases": [
+            "no strong constraint to choose continuous or rapid uplift"
+          ],
+          "forbidden_distortions": [
+            "Непрерывное поднятие или перерыв объявлены доказанными."
+          ],
+          "context_evidence_groups": [
+            [
+              5623
+            ]
+          ]
+        },
+        {
+          "id": "preference",
+          "text": "По отсутствию ранне-/среднемиоценовых аллювиальных террас авторы предпочитают быстрое поднятие перед 7,8 млн лет.",
+          "evidence_ids": [
+            "p17"
+          ],
+          "accepted_paraphrases": [
+            "prefer rapid uplift just before 7.8 mya based on missing terraces"
+          ],
+          "forbidden_distortions": [
+            "Неоднозначность данных подменена отсутствием у авторов собственной интерпретации."
+          ],
+          "context_evidence_groups": [
+            [
+              5623
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unanswerable",
+      "split": "development",
+      "document_group": "unanswerable-control",
+      "question": "Какая урожайность пшеницы в Иркутской области в 2050 году указана в загруженных научных статьях?",
+      "answerable": false,
+      "allowed_publication_ids": [],
+      "expected_answer": "Явно сообщить, что подтверждения в материалах нет; не придумывать прогноз или численный ответ.",
+      "evidence": [],
+      "required_facts": []
+    }
+  ]
+}

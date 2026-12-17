@@ -74,10 +74,11 @@ def substitute_entailment_model(monkeypatch):
     from app.services.scientific_claims import ClaimVerdict
 
     class ModelScores:
-        async def verify(self, claims, sources):
-            source_by_id = {s["source_id"]: s for s in sources}
+        async def verify(self, claims, sources, *, evidence_spans=None):
+            from app.services.scientific_evidence import build_evidence_spans
+            spans = evidence_spans if evidence_spans is not None else build_evidence_spans(sources)
             return [ClaimVerdict(True, "entailment", list(c["source_ids"]),
-                [{"source_id": sid, "quote": source_by_id[sid]["quote"]} for sid in c["source_ids"]]) for c in claims]
+                [span.quotation() for span in spans.values() if span.source_id in c["source_ids"]]) for c in claims]
 
     monkeypatch.setattr(assistant_generation_service, "create_claim_verifier", lambda _: ModelScores())
 

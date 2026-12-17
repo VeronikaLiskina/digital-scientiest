@@ -3,11 +3,11 @@
 Not a general entailment model. No gold answers, added facts or network calls.
 """
 import re
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from app.services.llm.base import LLMGenerationError
 from app.services.scientific_query_expansion import expand_scientific_query_terms
 from app.services.scientific_measurements import validate_age_evidence
+from app.services.scientific_quantities import validate_quantity_evidence
 from app.services.scientific_glossary import validate_glossary_terms
 
 
@@ -26,7 +26,6 @@ UNRESOLVED_CONTINUITY = re.compile(
     r"[^.!?]{0,240}(?:continuous|непрерывн)", re.I,
 )
 CONTINUITY = re.compile(r"\b(?:continuous|непрерывн\w*)", re.I)
-AGE = re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(?:Ma\b|Myr\b|млн(?:\s*лет)?)", re.I)
 RU_FORMATION = re.compile(r"\b([А-Яа-яЁё-]{4,})\s+свит\w*", re.I)
 EN_FORMATION = re.compile(r"\b([A-Z][A-Za-z-]{2,})\s+(?:Fm\.?|Formation)\b")
 CLAUSE_BREAK = re.compile(
@@ -63,17 +62,6 @@ def _formation_names(text):
     return [m[1] for m in EN_FORMATION.finditer(text)] + [m[1] for m in RU_FORMATION.finditer(text)]
 
 
-def _rounded_matches(claim, value):
-    claim = claim.replace(",", ".")
-    precision = len(claim.rsplit(".", 1)[1]) if "." in claim else 0
-    if max(len(claim), len(value)) > 28:
-        return False
-    try:
-        return Decimal(value.replace(",", ".")).quantize(Decimal(1).scaleb(-precision), rounding=ROUND_HALF_UP) == Decimal(claim)
-    except InvalidOperation:
-        return False
-
-
 def validate_scientific_grounding(blocks, sources):
     source_by_id = {s["source_id"]: s for s in sources}
     for block in blocks:
@@ -81,9 +69,10 @@ def validate_scientific_grounding(blocks, sources):
         if not cited:
             continue
         text = block["text"]
-        quotes = [s.get("quote") or "" for s in cited]
+        quotes = [quote for source in cited for quote in source.get("quote_segments", [source.get("quote") or ""])]
         evidence = "\n".join(quotes)
-        validate_age_evidence(text, evidence)
+        validate_age_evidence(text, quotes)
+        validate_quantity_evidence(text, quotes)
         validate_glossary_terms(text, evidence, language="ru" if re.search(r"[А-Яа-яЁё]", text) else "en")
         names = _formation_names(evidence)
         for clause in _clauses(text):
@@ -108,8 +97,3 @@ def validate_scientific_grounding(blocks, sources):
         for sentence in _clauses(text):
             if unresolved and CONTINUITY.search(sentence) and not HEDGE.search(sentence):
                 raise ScientificGroundingError("Источник не позволяет выбрать между отдельными эпизодами и непрерывностью; сохраните неопределённость")
-            for age in AGE.findall(sentence):
-                occurrences = [part for quote in quotes for part in _clauses(quote)
-                               if any(_rounded_matches(age, value) for value in AGE.findall(part))]
-                if occurrences and all(age_is_hedged(part) for part in occurrences) and not age_is_hedged(sentence):
-                    raise ScientificGroundingError("Утрачена оговорка источника о возможности указанного возраста; сохраните её в том же утверждении")

@@ -40,6 +40,7 @@ def build_rag_context(
     chunks: list[dict],
     *,
     preserve_bibliography: bool = False,
+    evidence_spans=None,
 ) -> str:
     parts: list[str] = []
 
@@ -66,6 +67,9 @@ def build_rag_context(
                     f"Сходство: {chunk.get('similarity'):.3f}",
                     "Текст фрагмента:",
                     chunk_text,
+                    *(["Доступные evidence_id: " + ", ".join(
+                        span.evidence_id for span in evidence_spans.values() if span.source_id == source_id)]
+                      if evidence_spans is not None else []),
                 ]
             )
         )

@@ -6,10 +6,11 @@ scientific checks are independent requirements, not substitutes for entailment.
 from dataclasses import dataclass, field
 import json
 import re
-import unicodedata
 
-from app.services.assistant_diagnostics import record_stage
+from app.services.assistant_diagnostics import record_artifact, record_stage
 from app.services.llm.base import LLMGenerationError
+from app.services.scientific_evidence import anchored_evidence_sources, build_evidence_spans, evidence_payload, validate_evidence_catalog
+from app.services.scientific_grounding import ScientificGroundingError, validate_scientific_grounding
 
 
 MAX_CLAIMS = 30
@@ -19,10 +20,8 @@ VERIFICATION_SCHEMA = {
         "items": {"type": "object", "properties": {
             "claim_id": {"type": "string"},
             "verdict": {"type": "string", "enum": ["entailment", "contradiction", "neutral"]},
-            "evidence": {"type": "array", "maxItems": 3, "items": {
-                "type": "object", "properties": {"source_id": {"type": "string"}, "quote": {"type": "string", "minLength": 1}},
-                "required": ["source_id", "quote"], "additionalProperties": False}},
-        }, "required": ["claim_id", "verdict", "evidence"], "additionalProperties": False}}},
+            "evidence_ids": {"type": "array", "maxItems": 6, "items": {"type": "string"}},
+        }, "required": ["claim_id", "verdict", "evidence_ids"], "additionalProperties": False}}},
     "required": ["verdicts"], "additionalProperties": False,
 }
 VERIFICATION_INSTRUCTIONS = (
@@ -32,13 +31,12 @@ VERIFICATION_INSTRUCTIONS = (
     "missing support. Topic relevance or matching numbers alone is insufficient. Verify which "
     "object/mineral/series each date describes, units, uncertainty, comparisons, negation, and "
     "hedges such as may/could/apparently. Do not repair, add or reword claims. Give one verdict "
-    "per claim_id and short VERBATIM evidence quotes with source_ids. A scientific claim may "
-    "translate the evidence, but your evidence quote must be in the original language. A compound "
-    "claim is entailed only if ALL its components are supported. Each evidence quote must be "
-    "one CONTIGUOUS substring copied from its source: preserve wording, punctuation, and "
-    "parenthetical citations. Never insert ellipses, [...], summaries, translations, or OCR "
-    "corrections into a quote. If supporting passages are separated, use separate evidence "
-    "items rather than joining them with omitted text. Output only the required JSON."
+    "per claim_id and select evidence_ids from the provided catalog under that claim's source_ids. "
+    "Never copy, edit or invent quotations or IDs. Python resolves the original text. "
+    "A scientific claim may translate the evidence. A compound claim is entailed only if ALL its "
+    "components are supported, including uncertainty and object attribution. Select multiple IDs "
+    "when needed to retain context, hedges or supporting measurements. A valid ID or a matching "
+    "number alone is not entailment. Output only the required JSON."
 )
 
 
@@ -75,15 +73,15 @@ def split_claim_blocks(blocks):
     return claims
 
 
-def _normalized(text):
-    return " ".join(unicodedata.normalize("NFKC", text).split())
+class ClaimVerificationError(LLMGenerationError):
+    """The verification response is malformed, not a scientific lack of evidence."""
 
 
 class RemoteClaimVerifier:
     def __init__(self, provider):
         self.provider = provider
 
-    async def verify(self, claims, sources):
+    async def verify(self, claims, sources, *, evidence_spans=None):
         if not claims:
             return []
         if len(claims) > MAX_CLAIMS:
@@ -92,52 +90,79 @@ class RemoteClaimVerifier:
         used = {sid for c in claims for sid in c["source_ids"]}
         if not used <= source_by_id.keys():
             raise LLMGenerationError("Утверждение ссылается на недоступный источник")
-        payload = {
-            "claims": [{"claim_id": f"claim-{i}", **c} for i, c in enumerate(claims)],
-            "sources": {sid: {"quote": source_by_id[sid].get("quote") or ""} for sid in sorted(used)},
-        }
-        raw = await self.provider.generate(json.dumps(payload, ensure_ascii=False),
-            system_prompt=VERIFICATION_INSTRUCTIONS, response_format=VERIFICATION_SCHEMA)
+        spans = evidence_spans if evidence_spans is not None else build_evidence_spans(sources)
+        validate_evidence_catalog(spans, sources)
+        identified = {f"claim-{i}": c for i, c in enumerate(claims)}
+        pending, checked = dict(identified), {}
+        # A failed proof selection gets one bounded selection-only repair. Claims
+        # and already accepted decisions are not regenerated or reworded.
+        for attempt in (1, 2):
+            used = {sid for c in pending.values() for sid in c["source_ids"]}
+            payload = {"claims": [{"claim_id": cid, **c} for cid, c in pending.items()],
+                       "sources": evidence_payload(spans, used)}
+            if attempt == 2:
+                payload["selection_errors"] = {cid: checked[cid].reason for cid in pending}
+            raw = await self.provider.generate(json.dumps(payload, ensure_ascii=False),
+                system_prompt=VERIFICATION_INSTRUCTIONS, response_format=VERIFICATION_SCHEMA)
+            record_artifact("verifier_response", selection_attempt=attempt, raw_response=raw)
+            by_id = self._parse_verdicts(raw, set(pending))
+            retry = {}
+            for cid, claim in pending.items():
+                verdict = by_id[cid]
+                ids = verdict["evidence_ids"]
+                evidence, reason = [], verdict["verdict"]
+                if reason == "entailment":
+                    if not ids:
+                        reason = "empty_evidence"
+                    elif (any(not isinstance(eid, str) or eid not in spans
+                              or spans[eid].source_id not in claim["source_ids"] for eid in ids)
+                          or len(ids) != len(set(ids))):
+                        reason = "invalid_evidence_id"
+                    else:
+                        evidence = [spans[eid].quotation() for eid in ids]
+                        anchored = anchored_evidence_sources(evidence, source_by_id)
+                        try:
+                            validate_scientific_grounding([{**claim, "source_ids": [s["source_id"] for s in anchored]}], anchored)
+                        except ScientificGroundingError:
+                            reason = "scientific_evidence_mismatch"
+                accepted = reason == "entailment"
+                checked[cid] = ClaimVerdict(accepted, reason,
+                    list(dict.fromkeys(e["source_id"] for e in evidence)) if accepted else [],
+                    evidence if accepted else [])
+                record_artifact("claim_verdict", selection_attempt=attempt, claim_id=cid,
+                    claim=claim, verdict=verdict["verdict"], reason=reason, evidence=evidence,
+                    supported=accepted)
+                if reason in {"empty_evidence", "invalid_evidence_id", "scientific_evidence_mismatch"}:
+                    retry[cid] = claim
+            if not retry:
+                break
+            pending = retry
+        result = [checked[cid] for cid in identified]
+        record_stage("claim_entailment", input_count=len(claims), supported_count=sum(v.supported for v in result),
+                     verdicts=[{"claim_id": cid, "reason": checked[cid].reason} for cid in identified])
+        return result
+
+    @staticmethod
+    def _parse_verdicts(raw, expected):
         try:
             result = json.loads(raw)
             if not isinstance(result, dict) or set(result) != {"verdicts"} or not isinstance(result["verdicts"], list):
                 raise ValueError("Invalid verdict envelope")
             by_id = {}
             for verdict in result["verdicts"]:
-                if not isinstance(verdict, dict) or set(verdict) != {"claim_id", "verdict", "evidence"}:
+                if not isinstance(verdict, dict) or set(verdict) != {"claim_id", "verdict", "evidence_ids"}:
                     raise ValueError("Invalid verdict fields")
                 cid = verdict["claim_id"]
                 if not isinstance(cid, str) or cid in by_id or verdict["verdict"] not in {"entailment", "contradiction", "neutral"}:
                     raise ValueError("Invalid verdict identity")
-                if not isinstance(verdict["evidence"], list) or len(verdict["evidence"]) > 3:
+                if not isinstance(verdict["evidence_ids"], list) or len(verdict["evidence_ids"]) > 6:
                     raise ValueError("Invalid evidence")
                 by_id[cid] = verdict
-            if set(by_id) != {f"claim-{i}" for i in range(len(claims))}:
+            if set(by_id) != expected:
                 raise ValueError("Missing or unknown claim verdict")
-            checked = []
-            for i, claim in enumerate(claims):
-                verdict = by_id[f"claim-{i}"]
-                evidence = verdict["evidence"]
-                valid_quotes = bool(evidence)
-                for item in evidence:
-                    if not isinstance(item, dict) or set(item) != {"source_id", "quote"}:
-                        raise ValueError("Invalid evidence fields")
-                    sid, quote = item["source_id"], item["quote"]
-                    if (not isinstance(sid, str) or sid not in claim["source_ids"] or
-                        not isinstance(quote, str) or len(_normalized(quote)) < 8 or
-                        _normalized(quote) not in _normalized(source_by_id.get(sid, {}).get("quote") or "")):
-                        valid_quotes = False
-                accepted = verdict["verdict"] == "entailment" and valid_quotes
-                reason = ("invalid_evidence_quote" if verdict["verdict"] == "entailment" and not valid_quotes
-                          else verdict["verdict"])
-                checked.append(ClaimVerdict(accepted, reason,
-                    list(dict.fromkeys(e["source_id"] for e in evidence)) if accepted else [],
-                    evidence if accepted else []))
+            return by_id
         except (ValueError, KeyError, TypeError) as exc:
-            raise LLMGenerationError("Модель проверки вернула некорректный результат; непроверенные утверждения не публикуются") from exc
-        record_stage("claim_entailment", input_count=len(claims), supported_count=sum(v.supported for v in checked),
-                     verdicts=[{"claim_id": f"claim-{i}", "reason": v.reason} for i, v in enumerate(checked)])
-        return checked
+            raise ClaimVerificationError("Модель проверки вернула некорректный результат; непроверенные утверждения не публикуются") from exc
 
 
 def create_claim_verifier(llm_service):

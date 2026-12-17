@@ -427,6 +427,11 @@ async def _answer_question(
     if recovered_document and not result["sources"] and search_model_error is not None:
         record_stage("outcome", reason="search_provider_error")
         raise search_model_error
+    if result.pop("_technical_error", None):
+        # A local generation defect must not become a scientific refusal or
+        # an uncited general-knowledge answer, including in automatic mode.
+        record_stage("outcome", reason="technical_answer_format_failure")
+        return result
     record_stage("outcome", reason="answered" if result["sources"] else "model_insufficient_evidence")
     if source_scope is not None and not result["sources"]:
         # A model's refusal cannot overrule the catalog/file checks above.

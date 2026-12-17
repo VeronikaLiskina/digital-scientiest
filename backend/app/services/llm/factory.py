@@ -5,7 +5,6 @@ from app.services.ai_configuration import require_external_transfer, send_guard
 from app.services.llm.base import LLMProvider
 from app.services.llm.groq import GroqLLMProvider
 from app.services.llm.remote_api import RemoteAPILLMProvider
-from app.services.llm.ollama import OllamaLLMProvider
 
 
 def create_http_llm_provider(*, timeout_seconds: int | None = None, metadata: bool = False) -> RemoteAPILLMProvider:
@@ -17,17 +16,6 @@ def create_http_llm_provider(*, timeout_seconds: int | None = None, metadata: bo
         max_completion_tokens=settings.llm_api_max_completion_tokens,
         request_options={"temperature": 0.1} if config.provider == "groq" else None,
         permission_check=send_guard(config, metadata=metadata),
-    )
-
-
-def create_local_provider() -> OllamaLLMProvider:
-    """Explicit diagnostic adapter; never an automatic untested fallback."""
-    return OllamaLLMProvider(
-        base_url=settings.ollama_base_url, model=settings.ollama_model,
-        timeout_seconds=settings.ollama_timeout_seconds, keep_alive=settings.ollama_keep_alive,
-        num_ctx=settings.ollama_num_ctx, num_predict=settings.ollama_num_predict,
-        num_thread=settings.ollama_num_thread, num_batch=settings.ollama_num_batch,
-        use_mmap=settings.ollama_use_mmap,
     )
 
 

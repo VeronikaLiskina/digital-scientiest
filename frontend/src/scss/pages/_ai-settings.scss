@@ -21,7 +21,6 @@
   &__wide { grid-column: 1 / -1; }
   small, &__hint { color: #647797; font-weight: 400; line-height: 1.6; }
   &__hint { margin: 0; font-size: 13px; }
-  &__notice { padding: 14px 18px; margin: 0; border-radius: 14px; background: #f3f6fb; color: #526687; line-height: 1.6; }
   label.ai-settings-form__toggle {
     flex-direction: row;
     align-items: flex-start;

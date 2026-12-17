@@ -15,7 +15,6 @@ export type AISettingsInput = Pick<AISettings, "provider" | "base_url" | "model"
 export const aiSettingsApi = {
   get: () => apiClient.get<AISettings>("/ai-settings"),
   save: (data: AISettingsInput) => apiClient.patch<AISettings>("/ai-settings", data),
-  disable: () => apiClient.post<AISettings>("/ai-settings/disable", {}),
   remove: () => apiClient.delete<AISettings>("/ai-settings"),
   test: (data: AISettingsInput) => apiClient.post<{ message: string; model: string }>("/ai-settings/test", data),
 };

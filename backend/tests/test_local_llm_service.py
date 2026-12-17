@@ -559,6 +559,7 @@ async def test_answer_returns_sources_with_exact_public_contract(monkeypatch, el
             *,
             expected_language: str,
             structured_output: bool,
+            allowed_source_ids: set[str],
         ) -> str:
             assert expected_language == "ru"
             assert structured_output is True
@@ -818,6 +819,7 @@ async def test_russian_question_retries_noisy_answer_and_returns_clean_text(monk
             *,
             expected_language: str,
             structured_output: bool,
+            allowed_source_ids: set[str],
         ) -> str:
             assert expected_language == "ru"
             assert structured_output is True
@@ -900,7 +902,8 @@ async def test_russian_answer_keeps_verified_fact_and_omits_unrequested_authors(
         embedding_service=StubEmbeddingService(),
     )
 
-    assert result["answer"].startswith("Территория сложена ордовикскими и силурийскими отложениями.")
+    # The first verified wording is retained alongside the more detailed repair.
+    assert "Территория сложена ордовикскими и силурийскими отложениями." in result["answer"]
     assert "Ivanov" not in result["answer"]
     assert "Gladкochуб" not in result["answer"]
     assert len(llm_service.prompts) == 2
@@ -939,6 +942,7 @@ async def test_answer_refuses_plain_text_fallback_without_precise_citations(
             *,
             expected_language: str,
             structured_output: bool,
+            allowed_source_ids: set[str],
         ) -> str:
             assert expected_language == "ru"
             self.prompts.append(prompt)
@@ -949,14 +953,15 @@ async def test_answer_refuses_plain_text_fallback_without_precise_citations(
     monkeypatch.setattr(assistant, "SemanticSearchRepository", SourceRepository)
     monkeypatch.setattr(assistant, "LocalLLMService", lambda: llm_service)
 
-    with pytest.raises(LLMGenerationError):
-        await assistant._answer_question(
-            question="Каков возраст магматизма региона?",
-            limit=5,
-            min_similarity=0.55,
-            db=eligible_archive_db,
-            embedding_service=StubEmbeddingService(),
-        )
+    result = await assistant._answer_question(
+        question="Каков возраст магматизма региона?",
+        limit=5,
+        min_similarity=0.55,
+        db=eligible_archive_db,
+        embedding_service=StubEmbeddingService(),
+    )
+    assert "технической ошибки формата" in result["answer"]
+    assert result["sources"] == []
 
     assert llm_service.structured_modes == [True, True]
     assert len(llm_service.prompts) == 2

@@ -44,8 +44,8 @@ class EvidenceJudge:
         data = json.loads(prompt)
         return json.dumps({"verdicts": [
             {"claim_id": c["claim_id"], "verdict": "neutral" if c["text"] in BAD else "entailment",
-             "evidence": [] if c["text"] in BAD else [
-                 {"source_id": "chunk-1", "quote": c["text"]}]}
+             "evidence_ids": [] if c["text"] in BAD else [
+                 e["evidence_id"] for sid in c["source_ids"] for e in data["sources"][sid]["evidence"]]}
             for c in data["claims"]]})
 
 
@@ -102,6 +102,7 @@ async def test_less_complete_repair_keeps_more_verified_first_answer():
     model = Generator([block(QUARTZ), block(FELDSPAR), *map(block, BAD), block(BAD[0])], [block(MICA)])
     result = await answer(model)
     assert QUARTZ in result["answer"] and FELDSPAR in result["answer"]
+    assert MICA in result["answer"]
     assert len(model.prompts) == 2
 
 

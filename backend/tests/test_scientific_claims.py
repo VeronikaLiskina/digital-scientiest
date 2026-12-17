@@ -44,26 +44,31 @@ def test_supported_age_units_ranges_and_shared_units_are_accepted(claim, evidenc
     grounded(claim, evidence)
 
 
-async def test_entailment_requires_a_quote_from_the_claimed_source():
+async def test_entailment_requires_an_existing_evidence_id_from_the_claimed_source():
     from app.services.scientific_claims import RemoteClaimVerifier
 
     class Model:
-        async def generate(self, prompt, **kwargs):
-            return json.dumps({"verdicts": [{"claim_id": "claim-0", "verdict": "entailment",
-                "evidence": [{"source_id": "s", "quote": "Crystallization occurred at 900 Ma."}]}]})
+        calls = 0
 
-    verdicts = await RemoteClaimVerifier(Model()).verify(
+        async def generate(self, prompt, **kwargs):
+            self.calls += 1
+            return json.dumps({"verdicts": [{"claim_id": "claim-0", "verdict": "entailment",
+                "evidence_ids": ["invented-evidence-for-900-Ma"]}]})
+
+    model = Model()
+    verdicts = await RemoteClaimVerifier(model).verify(
         [{"text": "Crystallization occurred at 900 Ma.", "source_ids": ["s"]}],
         [{"source_id": "s", "publication_id": 1, "quote": "Crystallization occurred at 1855 Ma."}],
     )
     assert verdicts[0].supported is False
-    assert verdicts[0].reason == "invalid_evidence_quote"
+    assert verdicts[0].reason == "invalid_evidence_id"
+    assert model.calls == 2
 
 
 @pytest.mark.parametrize("response", [
     {"verdicts": []},
-    {"verdicts": [{"claim_id": "claim-999", "verdict": "entailment", "evidence": []}]},
-    {"verdicts": [{"claim_id": "claim-0", "verdict": "entailment", "evidence": []}] * 2},
+    {"verdicts": [{"claim_id": "claim-999", "verdict": "entailment", "evidence_ids": []}]},
+    {"verdicts": [{"claim_id": "claim-0", "verdict": "entailment", "evidence_ids": []}] * 2},
 ])
 async def test_missing_unknown_or_duplicate_verdicts_never_approve_claims(response):
     from app.services.scientific_claims import RemoteClaimVerifier
@@ -89,7 +94,7 @@ async def test_semantic_verdicts_keep_source_binding(label, supported):
             assert request["claims"][0]["source_ids"] == ["s"]
             assert "other" not in request["sources"]
             return json.dumps({"verdicts": [{"claim_id": "claim-0", "verdict": label,
-                "evidence": [{"source_id": "s", "quote": "Mantle melting formed basalt."}]}]})
+                "evidence_ids": [e["evidence_id"] for e in request["sources"]["s"]["evidence"]]}]})
 
     verdicts = await RemoteClaimVerifier(Model()).verify(
         [{"text": "Плавление мантии привело к образованию базальтов.", "source_ids": ["s"]}],
@@ -152,18 +157,27 @@ async def test_another_claims_source_cannot_be_used_as_evidence():
     from app.services.scientific_claims import RemoteClaimVerifier
 
     class Model:
-        async def generate(self, *args, **kwargs):
-            return json.dumps({"verdicts": [
-                {"claim_id": "claim-0", "verdict": "entailment", "evidence": [
-                    {"source_id": "other", "quote": "The rocks contain diamonds."}]},
-                {"claim_id": "claim-1", "verdict": "neutral", "evidence": []},
-            ]})
+        calls = 0
+        foreign_id = None
 
-    verdicts = await RemoteClaimVerifier(Model()).verify(
+        async def generate(self, prompt, **kwargs):
+            self.calls += 1
+            data = json.loads(prompt)
+            if self.calls == 1:
+                self.foreign_id = data["sources"]["other"]["evidence"][0]["evidence_id"]
+            return json.dumps({"verdicts": [
+                {"claim_id": c["claim_id"],
+                 "verdict": "entailment" if c["claim_id"] == "claim-0" else "neutral",
+                 "evidence_ids": [self.foreign_id] if c["claim_id"] == "claim-0" else []}
+                for c in data["claims"]]})
+
+    model = Model()
+    verdicts = await RemoteClaimVerifier(model).verify(
         [{"text": "The rocks contain diamonds.", "source_ids": ["s"]},
          {"text": "Another claim.", "source_ids": ["other"]}],
         [{"source_id": "s", "quote": "The rocks contain quartz."},
          {"source_id": "other", "quote": "The rocks contain diamonds."}])
     assert not any(v.supported for v in verdicts)
-    assert verdicts[0].reason == "invalid_evidence_quote"
+    assert verdicts[0].reason == "invalid_evidence_id"
     assert verdicts[1].reason == "neutral"
+    assert model.calls == 2

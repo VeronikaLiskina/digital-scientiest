@@ -66,9 +66,4 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    @property
-    def active_llm_model(self) -> str:
-        return self.llm_api_model if self.llm_provider == "api" else self.groq_model
-
-
 settings = Settings()

@@ -39,9 +39,9 @@ class EvidenceJudge:
     async def generate(self, prompt, **kwargs):
         request = json.loads(prompt)
         return json.dumps({"verdicts": [
-            {"claim_id": c["claim_id"], "verdict": "entailment", "evidence": [
-                {"source_id": sid, "quote": request["sources"][sid]["quote"]}
-                for sid in c["source_ids"]]}
+            {"claim_id": c["claim_id"], "verdict": "entailment", "evidence_ids": [
+                e["evidence_id"] for sid in c["source_ids"]
+                for e in request["sources"][sid]["evidence"]]}
             for c in request["claims"]]})
 
 
@@ -73,7 +73,7 @@ async def test_second_look_does_not_publish_unsupported_claim():
         async def generate(self, prompt, **kwargs):
             request = json.loads(prompt)
             return json.dumps({"verdicts": [
-                {"claim_id": c["claim_id"], "verdict": "neutral", "evidence": []}
+                {"claim_id": c["claim_id"], "verdict": "neutral", "evidence_ids": []}
                 for c in request["claims"]]})
 
     unsupported = {**SUPPORTED, "text": "Породы содержат алмазы."}
@@ -84,11 +84,12 @@ async def test_second_look_does_not_publish_unsupported_claim():
     assert len(model.prompts) == 2
 
 
-async def test_malformed_second_look_keeps_safe_abstention():
+async def test_malformed_second_look_returns_uncited_technical_error():
     model = Generator([INSUFFICIENT], [{"kind": "answer", "text": "Malformed response"}])
     result = await answer(model)
     assert result["sources"] == []
     assert "Malformed response" not in result["answer"]
+    assert "техническ" in result["answer"]
     assert len(model.prompts) == 2
 
 

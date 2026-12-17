@@ -173,10 +173,11 @@ async def test_invalid_search_query_field_recovers_locally():
 async def test_invalid_local_citations_are_rejected_without_infinite_retries():
     bad = '{"blocks":[{"kind":"answer","text":"Ответ.","source_ids":["chunk-999"]}]}'
     primary, local = Stub(bad), Stub(bad)
-    with pytest.raises(LLMGenerationError):
-        await AssistantGenerationService(LocalLLMService(provider=wrapper(primary, local))).generate(
-            question="Вопрос?", expected_language="ru", chunks=[CHUNK], conversation=None, detail_percent=100,
-        )
+    result = await AssistantGenerationService(LocalLLMService(provider=wrapper(primary, local))).generate(
+        question="Вопрос?", expected_language="ru", chunks=[CHUNK], conversation=None, detail_percent=100,
+    )
+    assert result["sources"] == []
+    assert "технической ошибки формата" in result["answer"]
     assert len(primary.calls) == 2
     assert len(local.calls) == 2
 

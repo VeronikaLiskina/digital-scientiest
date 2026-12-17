@@ -32,7 +32,7 @@ class Generator:
 
 
 class EvidenceJudge:
-    """Only the remote model is substituted; parser and quote checks are real."""
+    """Only the remote model is substituted; proof resolution and checks are real."""
     def __init__(self, labels=None):
         self.labels = labels or {}
         self.calls = 0
@@ -42,7 +42,8 @@ class EvidenceJudge:
         data = json.loads(prompt)
         return json.dumps({"verdicts": [
             {"claim_id": c["claim_id"], "verdict": self.labels.get(c["text"], "entailment"),
-             "evidence": [{"source_id": sid, "quote": data["sources"][sid]["quote"]} for sid in c["source_ids"]]}
+             "evidence_ids": [e["evidence_id"] for sid in c["source_ids"]
+                              for e in data["sources"][sid]["evidence"]]}
             for c in data["claims"]]})
 
 
@@ -121,15 +122,16 @@ async def test_uncited_facts_cannot_be_smuggled_in_an_insufficient_block():
 
 
 async def test_multiple_proof_quotes_from_one_source_are_all_kept():
-    chunks = [{**CHUNKS[0], "text": "Zircons yielded 1855 Ma. Zircons also yielded 1844 Ma."}]
+    chunks = [{**CHUNKS[0], "text": "Zircons yielded 1855 Ma.\n\nZircons also yielded 1844 Ma."}]
     model = Generator([block("Для цирконов получены датировки 1855 и 1844 млн лет.")])
 
     class TwoQuotes:
-        async def generate(self, *args, **kwargs):
-            return json.dumps({"verdicts": [{"claim_id": "claim-0", "verdict": "entailment", "evidence": [
-                {"source_id": "chunk-1", "quote": "Zircons yielded 1855 Ma."},
-                {"source_id": "chunk-1", "quote": "Zircons also yielded 1844 Ma."},
-            ]}]})
+        async def generate(self, prompt, **kwargs):
+            data = json.loads(prompt)
+            evidence = data["sources"]["chunk-1"]["evidence"]
+            assert [e["quote"] for e in evidence] == ["Zircons yielded 1855 Ma.", "Zircons also yielded 1844 Ma."]
+            return json.dumps({"verdicts": [{"claim_id": "claim-0", "verdict": "entailment",
+                "evidence_ids": [e["evidence_id"] for e in evidence]}]})
 
     result = await AssistantGenerationService(model, claim_verifier=RemoteClaimVerifier(TwoQuotes())).generate(
         question="Каковы датировки цирконов?", expected_language="ru", chunks=chunks,

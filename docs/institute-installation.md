@@ -1,5 +1,68 @@
 ﻿# Установка на ПК ИЗК СО РАН
 
+## Новая установка на ноутбук из ZIP исходников
+
+Это вариант для нового локального приложения на Windows. ZIP с названием
+`digital-scientiest-<коммит>-source.zip` содержит исходники указанного коммита.
+В нём нет рабочей базы, PDF, личного `.env`, API-ключей и настроек ИИ.
+Каталог после установки будет пустым; публикации нужно загрузить через интерфейс.
+Для переноса существующего каталога нужна отдельная резервная копия базы и PDF.
+На ноутбуке с уже установленным приложением используйте раздел обновления ниже,
+сохраняя прежние данные и `.env`.
+
+1. Установите [Docker Desktop для Windows](https://docs.docker.com/desktop/setup/install/windows-install/)
+   с WSL 2, запустите его в режиме Linux containers. На первом запуске нужен интернет
+   для загрузки образов и поисковых моделей. Python, Node.js и Git отдельно не нужны.
+2. Распакуйте ZIP в постоянную папку, например `C:\DigitalScientist`.
+   Откройте PowerShell в папке, где лежат `docker-compose.yml` и `.env.example`.
+3. Выполните блок ниже один раз. Он создаст собственный пароль БД и ключ шифрования,
+   не выводя их на экран. Существующий `.env` не заменяется. Включён локальный
+   выбор учётной записи без пароля, как в текущем пилоте.
+
+```powershell
+if (Test-Path -LiteralPath '.env') { throw '.env уже существует: используйте инструкцию обновления.' }
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+    $passwordBytes = New-Object byte[] 24
+    $rng.GetBytes($passwordBytes)
+    $databasePassword = -join ($passwordBytes | ForEach-Object { $_.ToString('x2') })
+    $keyBytes = New-Object byte[] 32
+    $rng.GetBytes($keyBytes)
+    $encryptionKey = [Convert]::ToBase64String($keyBytes).Replace('+','-').Replace('/','_')
+} finally { $rng.Dispose() }
+$config = Get-Content -Raw -Encoding UTF8 '.env.example'
+$config = $config.Replace('REPLACE_WITH_RANDOM_PRIVATE_PASSWORD', $databasePassword)
+$config = $config -replace '(?m)^LLM_ENCRYPTION_KEY=.*$', ('LLM_ENCRYPTION_KEY=' + $encryptionKey)
+$config = $config -replace '(?m)^AUTH_LOCAL_LOGIN_ENABLED=.*$', 'AUTH_LOCAL_LOGIN_ENABLED=true'
+$config += "`nRERANKER_CPU_THREADS=4`n"
+[IO.File]::WriteAllText((Join-Path $PWD '.env'), $config, [Text.UTF8Encoding]::new($false))
+```
+
+4. Выполните команды по очереди. Если команда завершилась ошибкой, остановитесь;
+   не переходите к следующей. Команды миграции предназначены для базы приложения.
+
+```powershell
+docker compose build
+docker compose up -d --wait db redis
+docker compose run --rm --no-deps backend alembic upgrade head
+docker compose run --rm --no-deps backend python -m app.scripts.ensure_institute_admin
+docker compose up -d
+```
+
+5. Откройте <http://localhost:5173>, выберите «Администратор ИЗК СО РАН» и войдите.
+   В «Настройках ИИ» подключите свой API. Для повторения проверенной конфигурации:
+   поставщик «Другой совместимый API», Base URL `https://foundation-models.api.cloud.ru/v1`,
+   модель `ai-sage/GigaChat3.5-432B-A28B`. Введите свой ключ, включите подключение,
+   проверьте его и сохраните. Затем загрузите PDF и дождитесь обработки.
+
+Проверка работы: <http://localhost:8000/health>. Если приложение ещё запускается,
+подождите и проверьте `docker compose ps` и `docker compose logs --tail 100 backend`.
+Первый поиск может занять больше времени из-за загрузки моделей.
+
+Для последующих запусков откройте Docker Desktop и выполните в той же папке
+`docker compose up -d`. Остановка с сохранением данных: `docker compose stop`.
+Не используйте `down -v`: эта команда удаляет тома с данными.
+
 ## Обновление установленного бэкапа через GitHub
 
 Если вы распаковали переносимый комплект и запускали `Install.cmd`, рабочая установка использует `compose.yaml` рядом с `Install.cmd`. Обычный `git pull` внутри `project` не работает: эта папка содержит снимок исходников без служебной папки `.git`.

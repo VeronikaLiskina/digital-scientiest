@@ -2583,20 +2583,6 @@ def _ai_field_confidence(analysis, field_name: str, default: float = 0.0) -> flo
     return metadata.confidence
 
 
-def _merge_ai_list_if_confident(
-    current_values: list[str],
-    ai_values: list[str],
-    *,
-    confidence: float,
-    prefer_ai_threshold: float,
-    limit: int | None = None,
-) -> list[str]:
-    if confidence >= prefer_ai_threshold:
-        return _merge_unique_values(ai_values, current_values, limit=limit)
-
-    return _merge_unique_values(current_values, ai_values, limit=limit)
-
-
 def _merge_ai_publication_analysis(
     extracted: ExtractedPublicationMetadata,
     *,

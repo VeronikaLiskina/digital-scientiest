@@ -43,7 +43,7 @@ UNNECESSARY_PREAMBLE_RE = re.compile(
     re.IGNORECASE,
 )
 SERVICE_MARKER_RE = re.compile(
-    r"(?:source[_\s-]*id|chunk[_\s-]*id|chunk-\d+|"
+    r"(?:source[_\s-]*id|evidence[_\s-]*ids?|\bev-[0-9a-f]{24}\b|chunk[_\s-]*id|chunk-\d+|"
     r"\bID\s+(?:публикации|фрагмента)\b|индекс\s+фрагмента|"
     r"(?:similarity|сходство)\s*:|retrieved_context|"
     r'"(?:blocks|kind|text|source_ids)"\s*:)',
@@ -53,6 +53,9 @@ MAX_ANSWER_BLOCKS = 30
 MAX_BLOCK_TEXT_LENGTH = 5000
 MAX_TOTAL_ANSWER_LENGTH = 10000
 MAX_SOURCE_IDS_PER_BLOCK = 3
+LABELED_MEASUREMENT_RE = re.compile(
+    r"\s*[A-Za-zА-Яа-яЁёα-ωΑ-Ω][\w-]{0,40}\s*[:=—]\s*(?P<value>.*?)\s*\.?\s*", re.S,
+)
 
 
 def _strip_optional_json_fence(raw_answer: str) -> str:
@@ -142,6 +145,16 @@ def answer_text_from_blocks(blocks: list[dict[str, Any]]) -> str:
     return "\n\n".join(str(block["text"]) for block in blocks)
 
 
+def _is_labeled_measurement(block):
+    # A complete attributed measurement is language-neutral notation. This is
+    # only a readability exception, never an exception to proof verification.
+    from app.services.scientific_measurements import AGE_MEASUREMENT
+    from app.services.scientific_quantities import MEASUREMENT
+    match = LABELED_MEASUREMENT_RE.fullmatch(str(block["text"]))
+    return bool(block.get("source_ids") and match and any(
+        pattern.fullmatch(match["value"]) for pattern in (AGE_MEASUREMENT, MEASUREMENT)))
+
+
 def validate_human_answer(
     blocks: list[dict[str, Any]],
     *,
@@ -179,12 +192,15 @@ def validate_human_answer(
 
     letters_count = sum(character.isalpha() for character in text)
     visible_count = sum(not character.isspace() for character in text)
-    if letters_count < 3 or letters_count < visible_count * 0.35:
+    measurements_only = bool(blocks) and all(_is_labeled_measurement(block) for block in blocks)
+    if not measurements_only and (letters_count < 3 or letters_count < visible_count * 0.35):
         raise LLMGenerationError("Текст ответа не похож на связный человеческий ответ")
 
     cyrillic_count = len(CYRILLIC_RE.findall(text))
     latin_count = len(LATIN_RE.findall(text))
 
+    if measurements_only:
+        return
     if expected_language == "ru":
         # Instrument names, manufacturers and acronyms are labels, not English
         # prose. Counting their letters rejected otherwise correct answers
